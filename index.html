@@ -12,10 +12,10 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <title>FlexDesk — إدارة WE Flex</title>
-  <link rel="stylesheet" href="./styles.css?v=9">
-  <script src="./firebase-config.js?v=9"></script>
-  <script defer src="./app.js?v=9"></script>
-  <script type="module" src="./auth.js?v=9"></script>
+  <link rel="stylesheet" href="./styles.css?v=10">
+  <script src="./firebase-config.js?v=10"></script>
+  <script defer src="./app.js?v=10"></script>
+  <script type="module" src="./auth.js?v=10"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
@@ -98,7 +98,7 @@
  <nav class="bottom-nav"><div class="nav-inner"><button class="nav-item active" data-page="home" onclick="navigate('home')"><svg><use href="#i-home"/></svg>الرئيسية</button><button class="nav-item" data-page="families" onclick="navigate('families')"><svg><use href="#i-users"/></svg>العائلات</button><button class="nav-item" data-page="finance" onclick="navigate('finance')"><svg><use href="#i-wallet"/></svg>الحسابات</button><button class="nav-item" data-page="settings" onclick="navigate('settings')"><svg><use href="#i-settings"/></svg>الإعدادات</button></div></nav>
 </div>
 
-<div class="modal-backdrop" id="familyBackdrop" onclick="if(event.target===this)closeFamilyWizard()"><div class="modal family-modal"><div class="modal-head"><div><h3 id="familyModalTitle">إضافة عيلة جديدة</h3><p class="modal-subtitle">أدخل رقمك الشخصي ثم أرقام العملاء</p></div><button class="close" type="button" onclick="closeFamilyWizard()">×</button></div><form id="familyForm" onsubmit="saveFamilyWizard(event)"><div class="family-base-fields"><div class="field"><label for="familyName">اسم العيلة</label><input id="familyName" name="familyName" placeholder="مثال: عيلة أحمد" required></div><div class="field"><label for="personalNumber">رقمك الشخصي</label><input id="personalNumber" name="personalNumber" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" required></div></div><div class="members-heading"><div><strong>أرقام العملاء</strong><small>تقدر تضيف حتى 6 أرقام في العيلة</small></div><span id="memberCountBadge">0 / 6</span></div><div id="familyMembersEditor" class="family-members-editor"></div><button class="btn btn-add-member" id="addMemberRowButton" type="button" onclick="addMemberRow()"><svg><use href="#i-plus"/></svg>إضافة رقم للعميل</button><div class="form-actions"><button class="btn btn-primary" type="submit">حفظ العيلة</button><button class="btn btn-soft" type="button" onclick="closeFamilyWizard()">إلغاء</button></div></form></div></div>
+<div class="modal-backdrop" id="familyBackdrop" onclick="if(event.target===this)closeFamilyWizard()"><div class="modal family-modal"><div class="modal-head"><div><h3 id="familyModalTitle">إضافة عيلة جديدة</h3><p class="modal-subtitle">أدخل رقم خطك الأساسي ودورة باقته، ثم أرقام العملاء</p></div><button class="close" type="button" onclick="closeFamilyWizard()">×</button></div><form id="familyForm" onsubmit="saveFamilyWizard(event)"><div class="family-base-fields"><div class="field"><label for="personalNumber">رقم خطك الأساسي</label><input id="personalNumber" name="personalNumber" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" required></div><div class="field"><label for="personalCycleDay">دورة باقة خطك الأساسي</label><select id="personalCycleDay" name="personalCycleDay" required><option value="">اختار يوم الباقة</option><option value="1">يوم 1</option><option value="16">يوم 16</option></select></div></div><div class="members-heading"><div><strong>أرقام العملاء</strong><small>تقدر تضيف حتى 6 أرقام في العيلة</small></div><span id="memberCountBadge">0 / 6</span></div><div id="familyMembersEditor" class="family-members-editor"></div><button class="btn btn-add-member" id="addMemberRowButton" type="button" onclick="addMemberRow()"><svg><use href="#i-plus"/></svg>إضافة رقم للعميل</button><div class="form-actions"><button class="btn btn-primary" type="submit">حفظ العيلة</button><button class="btn btn-soft" type="button" onclick="closeFamilyWizard()">إلغاء</button></div></form></div></div>
 <div class="toast" id="toast" role="status"></div>
 </body>
 </html>

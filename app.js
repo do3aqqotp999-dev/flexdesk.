@@ -31,13 +31,13 @@ function normalizeMember(member) {
 }
 function normalizeData(raw) {
   if (raw && Array.isArray(raw.families)) {
-    return { families: raw.families.map(f => ({ id:f.id || uid(), name:f.name || 'عيلة بدون اسم', personalNumber:f.personalNumber || '', members:Array.isArray(f.members) ? f.members.map(normalizeMember) : [] })) };
+    return { families: raw.families.map(f => ({ id:f.id || uid(), name:f.name || '', personalNumber:f.personalNumber || '', personalCycleDay:['1','16'].includes(String(f.personalCycleDay || '')) ? String(f.personalCycleDay) : '', members:Array.isArray(f.members) ? f.members.map(normalizeMember) : [] })) };
   }
   // Migration from older versions: preserve each old family and all customer numbers.
   if (raw && Array.isArray(raw.lines)) {
     const families = raw.lines.flatMap(line => Array.isArray(line.families) ? line.families.map(f => ({
-      id:f.id || uid(), name:f.name || line.name || 'عيلة بدون اسم', personalNumber:f.personalNumber || '',
-      legacyLineName: line.name || '', legacyLineNumber: line.number || '',
+      id:f.id || uid(), name:f.name || line.name || '', personalNumber:f.personalNumber || '',
+      personalCycleDay:['1','16'].includes(String(f.personalCycleDay || '')) ? String(f.personalCycleDay) : '', legacyLineName: line.name || '', legacyLineNumber: line.number || '',
       members:Array.isArray(f.members) ? f.members.map(normalizeMember) : []
     })) : []);
     return { families };
@@ -116,7 +116,7 @@ function render() {
   document.getElementById('fin-wholesale').textContent = money(totalWholesale);
   document.getElementById('fin-discounts').textContent = money(discounts);
   document.getElementById('recentFamilies').innerHTML = data.families.length
-    ? data.families.slice(-3).reverse().map(f => `<div class="activity-empty"><div class="family-icon"><svg><use href="#i-users"/></svg></div><div style="flex:1"><div class="family-name">${escapeHtml(f.name)}</div><div class="family-meta">${escapeHtml(f.personalNumber)} · ${f.members.length} أرقام</div></div><button class="textbtn" onclick="editFamily('${f.id}')">فتح</button></div>`).join('')
+    ? data.families.slice(-3).reverse().map(f => `<div class="activity-empty family-activity"><div class="family-icon"><svg><use href="#i-phone"/></svg></div><div style="flex:1;min-width:0"><div class="family-number-title" dir="ltr">${escapeHtml(f.personalNumber || 'رقم غير محدد')}</div><div class="family-meta">${f.members.length} خطوط · دورة يوم ${escapeHtml(f.personalCycleDay || 'غير محدد')}</div></div><button class="textbtn" onclick="editFamily('${f.id}')">فتح</button></div>`).join('')
     : `<div class="activity-empty">لسه مفيش عائلات. اضغط على «إضافة عيلة جديدة» للبدء.</div>`;
   document.getElementById('familiesList').innerHTML = renderFamilies('all');
   document.getElementById('financeRows').innerHTML = members.length ? members.map(m => {
@@ -137,7 +137,12 @@ function renderFamilies(filter) {
     const unpaid = f.members.filter(m => !m.invoicePaid).length;
     const discount = f.members.reduce((s,m) => s + discountValue(m), 0);
     return `<article class="family-card">
-      <div class="family-card-head"><div class="family-heading"><span class="family-icon"><svg><use href="#i-users"/></svg></span><div><div class="family-name">${escapeHtml(f.name)}</div><div class="family-meta">رقمك الشخصي: ${escapeHtml(f.personalNumber || 'غير محدد')}</div></div></div><span class="family-count">${f.members.length} / 6 أرقام</span></div>
+      <div class="family-card-banner">
+        <div class="family-card-mark"><svg><use href="#i-phone"/></svg></div>
+        <div class="family-card-identity"><span class="family-card-label">رقمك الأساسي</span><strong class="family-number-title" dir="ltr">${escapeHtml(f.personalNumber || 'رقم غير محدد')}</strong></div>
+        <span class="family-cycle-badge ${f.personalCycleDay === '16' ? 'day-16' : f.personalCycleDay === '1' ? 'day-1' : 'cycle-unset'}">${f.personalCycleDay ? `باقة يوم ${escapeHtml(f.personalCycleDay)}` : 'حدد دورة الباقة'}</span>
+      </div>
+      <div class="family-card-progress"><div class="family-count">${f.members.length} من 6 خطوط</div><div class="family-progress-track"><span style="width:${Math.min(100, (f.members.length / 6) * 100)}%"></span></div></div>
       <div class="member-list">${f.members.length ? f.members.map(m => {
         const sale = salePrice(m), gain = profit(m);
         return `<div class="member-row"><div><div class="member-number">${escapeHtml(m.number)}</div><div class="member-details">${escapeHtml(m.gigs)} جيجا · جملة ${money(wholesale(m.gigs))} · بيع ${sale == null ? 'غير محدد' : money(sale)} · خصم ${money(discountValue(m))}</div><div class="member-badges"><span class="status ${m.invoicePaid?'paid':'unpaid'}">${m.invoicePaid?'الفاتورة مدفوعة':'الفاتورة مستحقة'}</span><span class="status">دورة يوم ${escapeHtml(m.cycleDay)}</span>${m.discountEnabled && num(m.discount)>0 ? '<span class="status discount">خصم</span>' : ''}</div></div><div class="member-money"><strong>${gain == null ? '—' : money(gain)}</strong><span>صافي المكسب</span></div></div>`;
@@ -183,8 +188,8 @@ function openFamilyWizard(familyId=null) {
   const family = familyId ? data.families.find(item => item.id === familyId) : null;
   if (familyId && !family) return;
   document.getElementById('familyModalTitle').textContent = family ? 'تعديل العيلة' : 'إضافة عيلة جديدة';
-  document.getElementById('familyName').value = family?.name || '';
   document.getElementById('personalNumber').value = family?.personalNumber || '';
+  document.getElementById('personalCycleDay').value = family?.personalCycleDay || ''; 
   const rows = family?.members?.length ? family.members : [{}];
   document.getElementById('familyMembersEditor').innerHTML = rows.map((m,index) => memberEntryMarkup(index,m)).join('');
   updateFamilyPreviews();
@@ -240,9 +245,10 @@ function updateFamilyPreviews() {
 }
 function saveFamilyWizard(event) {
   event.preventDefault();
-  const name = document.getElementById('familyName').value.trim();
   const personalNumber = document.getElementById('personalNumber').value.trim();
-  if (!name || !personalNumber) return toast('اكتب اسم العيلة ورقمك الشخصي');
+  const personalCycleDay = document.getElementById('personalCycleDay').value;
+  if (!personalNumber) return toast('اكتب رقمك الشخصي');
+  if (!personalCycleDay) return toast('اختار دورة باقة رقمك الأساسي: يوم 1 أو يوم 16');
   const rows = [...document.querySelectorAll('[data-member-entry]')];
   if (!rows.length || rows.length > 6) return toast('العيلة لازم تضم من رقم إلى 6 أرقام');
   const members = [];
@@ -263,13 +269,13 @@ function saveFamilyWizard(event) {
   }
   if (!members.length) return toast('أضف رقم عميل واحد على الأقل');
   const family = editingFamilyId ? data.families.find(f => f.id === editingFamilyId) : null;
-  if (family) Object.assign(family,{name,personalNumber,members});
-  else data.families.push({id:uid(),name,personalNumber,members});
+  if (family) Object.assign(family,{name:personalNumber,personalNumber,personalCycleDay,members});
+  else data.families.push({id:uid(),name:personalNumber,personalNumber,personalCycleDay,members});
   const wasEditing = Boolean(editingFamilyId);
   closeFamilyWizard();
   save();
   navigate('families');
-  toast(wasEditing ? 'تم تحديث العيلة والأرقام' : 'تم إضافة العيلة والأرقام بنجاح');
+  toast(wasEditing ? 'تم تحديث الرقم الأساسي والأرقام' : 'تم إضافة الرقم الأساسي والأرقام بنجاح');
 }
 function toast(message) {
   const element = document.getElementById('toast');
