@@ -1,0 +1,94 @@
+let auth = null;
+let mode = 'signin';
+let hasBeenSignedIn = false;
+const form = document.getElementById('authForm');
+const submit = document.getElementById('authSubmit');
+const errorBox = document.getElementById('authError');
+const title = document.getElementById('authTitle');
+const subtitle = document.getElementById('authSubtitle');
+const switchText = document.getElementById('authSwitchText');
+const switchButton = document.getElementById('authSwitch');
+const forgotButton = document.getElementById('forgotPassword');
+const passwordInput = document.getElementById('authPassword');
+const config = window.FIREBASE_CONFIG || {};
+const configured = Boolean(config.apiKey && !config.apiKey.includes('PASTE_') && config.projectId && !config.projectId.includes('PASTE_') && config.appId && !config.appId.includes('PASTE_'));
+let sdk = null;
+
+function setError(message) { errorBox.textContent = message || ''; }
+function translateError(error) {
+  const code = error?.code || '';
+  const messages = {
+    'auth/invalid-email':'البريد الإلكتروني غير صحيح.',
+    'auth/invalid-credential':'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+    'auth/user-not-found':'الحساب غير موجود. أنشئ حسابًا جديدًا أولًا.',
+    'auth/wrong-password':'كلمة المرور غير صحيحة.',
+    'auth/email-already-in-use':'البريد ده مسجل بالفعل. سجّل دخولك بدل إنشاء حساب.',
+    'auth/weak-password':'كلمة المرور لازم تكون 6 أحرف على الأقل.',
+    'auth/too-many-requests':'محاولات كتير. استنى قليلًا وجرب تاني.',
+    'auth/network-request-failed':'في مشكلة اتصال بالإنترنت. جرّب تاني.',
+    'auth/operation-not-allowed':'فعّل طريقة Email/Password من إعدادات Firebase Authentication.',
+    'auth/unauthorized-domain':'أضف دومين GitHub Pages إلى Authorized domains داخل Firebase Authentication.'
+  };
+  return messages[code] || 'حصل خطأ أثناء تسجيل الدخول. راجع إعدادات Firebase وحاول مرة أخرى.';
+}
+function updateMode() {
+  setError('');
+  const creating = mode === 'signup';
+  title.textContent = creating ? 'إنشاء حساب جديد' : 'تسجيل الدخول';
+  subtitle.textContent = creating ? 'استخدم بريدك الإلكتروني وكلمة مرور لحساب FlexDesk.' : 'سجّل دخولك بحسابك للوصول إلى بياناتك.';
+  submit.textContent = creating ? 'إنشاء الحساب' : 'تسجيل الدخول';
+  switchText.textContent = creating ? 'عندك حساب بالفعل؟' : 'لسه معندكش حساب؟';
+  switchButton.textContent = creating ? 'تسجيل الدخول' : 'إنشاء حساب جديد';
+  forgotButton.classList.toggle('hidden', creating);
+  passwordInput.autocomplete = creating ? 'new-password' : 'current-password';
+}
+switchButton.addEventListener('click', () => { mode = mode === 'signin' ? 'signup' : 'signin'; updateMode(); });
+forgotButton.addEventListener('click', async () => {
+  if (!auth || !sdk) return setError('تسجيل الدخول غير جاهز. لازم تكمل إعداد Firebase أولًا.');
+  const email = document.getElementById('authEmail').value.trim();
+  if (!email) return setError('اكتب بريدك الإلكتروني الأول علشان نبعت رابط تغيير كلمة المرور.');
+  try { await sdk.sendPasswordResetEmail(auth,email); setError('تم إرسال رابط استعادة كلمة المرور إلى بريدك.'); }
+  catch (error) { setError(translateError(error)); }
+});
+form.addEventListener('submit', async event => {
+  event.preventDefault(); setError('');
+  if (!auth || !sdk) return setError('لسه محتاجين إعداد Firebase. انسخ إعدادات تطبيق الويب في ملف firebase-config.js ثم ارفع الملف على GitHub.');
+  const email = document.getElementById('authEmail').value.trim();
+  const password = passwordInput.value;
+  submit.disabled = true; submit.textContent = 'جارٍ التحقق...';
+  try {
+    if (mode === 'signup') await sdk.createUserWithEmailAndPassword(auth,email,password);
+    else await sdk.signInWithEmailAndPassword(auth,email,password);
+  } catch (error) { setError(translateError(error)); }
+  finally { submit.disabled = false; submit.textContent = mode === 'signup' ? 'إنشاء الحساب' : 'تسجيل الدخول'; }
+});
+
+async function initializeFirebaseAuth() {
+  if (!configured) {
+    console.warn('Firebase is not configured. Auth UI is ready, but real sign-in requires firebase-config.js.');
+    return;
+  }
+  try {
+    const [appSdk, authSdk] = await Promise.all([
+      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js')
+    ]);
+    const firebaseApp = appSdk.initializeApp(config);
+    auth = authSdk.getAuth(firebaseApp);
+    sdk = authSdk;
+    window.flexAuthSignOut = () => authSdk.signOut(auth);
+    authSdk.onAuthStateChanged(auth,user => {
+      if (user) {
+        hasBeenSignedIn = true;
+        window.setAuthUser(user);
+      } else if (hasBeenSignedIn) {
+        window.setAuthUser(null,true);
+      }
+    });
+  } catch (error) {
+    console.error('Firebase initialization failed',error);
+    setError('تعذر تشغيل تسجيل الدخول. تأكد من اتصال الإنترنت وبيانات Firebase.');
+  }
+}
+updateMode();
+initializeFirebaseAuth();

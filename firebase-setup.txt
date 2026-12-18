@@ -1,0 +1,11 @@
+تم إدخال إعدادات Web App التي أرسلها صاحب المشروع في firebase-config.js.
+
+المطلوب داخل Firebase Console مرة واحدة:
+1. Authentication > Sign-in method > Email/Password > Enable > Save.
+2. Authentication > Settings > Authorized domains > Add domain:
+   do3aqqotp999-dev.github.io
+   (اكتب النطاق فقط؛ لا تضف https ولا /flexdesk.)
+3. ارفع ملفات هذا المجلد إلى جذر المستودع على GitHub Pages لاستبدال النسخة السابقة.
+
+تسجيل الدخول بالبريد وكلمة المرور أصبح مربوطًا بـ Firebase Authentication في auth.js.
+بيانات العائلات ما زالت محفوظة محليًا في متصفح كل جهاز، ولا تتم مزامنتها بين الأجهزة حتى إعداد قاعدة بيانات وقواعد وصول لاحقًا.

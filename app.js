@@ -1,40 +1,328 @@
-const KEY='flexdesk_data_v1';
-const SALE_PRICES={15:240,20:270,30:340,35:380,40:420,50:500,60:565};
-let data=loadData(), modalMode='', toastTimer;
-function loadData(){try{return JSON.parse(localStorage.getItem(KEY))||{lines:[]}}catch{return {lines:[]}}}
-function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
-function id(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
-function n(v){const x=Number(v);return Number.isFinite(x)?x:0}
-function money(v){return Number((Math.round(n(v)*100)/100).toFixed(2)).toLocaleString('en-US',{maximumFractionDigits:2})+' ج'}
-function wholesale(g){return n(g)*8.5}
-function salePrice(m){const g=n(m.gigs);return SALE_PRICES[g]??n(m.sale)}
-function resolvedSale(gigs,manual){const g=n(gigs);return SALE_PRICES[g]??n(manual)}
-function members(){return data.lines.flatMap(l=>l.families.flatMap(f=>f.members.map(m=>({...m,lineName:l.name,familyName:f.name,familyId:f.id,lineId:l.id}))))}
-function profit(m){return salePrice(m)-(m.discountEnabled?n(m.discount):0)-wholesale(m.gigs)}
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function navigate(page){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.getElementById('page-'+page).classList.remove('hidden');document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===page));document.querySelector('.welcome').style.display=page==='home'?'block':'none';if(page==='settings')document.querySelector('.welcome').style.display='none';window.scrollTo({top:0,behavior:'smooth'});render()}
-function empty(title,desc,action,label){return `<div class="empty-state"><div class="empty-illustration"><svg fill="none" stroke="currentColor" stroke-width="1.6"><use href="#i-empty"/></svg></div><h3>${title}</h3><p>${desc}</p>${action?`<button class="primary" onclick="${action}"><svg fill="none" stroke="currentColor" stroke-width="2"><use href="#i-plus"/></svg>${label}</button>`:''}</div>`}
-function render(){const all=members(),lines=data.lines.length,families=data.lines.reduce((s,l)=>s+l.families.length,0),profitTotal=all.reduce((s,m)=>s+profit(m),0),unpaid=all.filter(m=>!m.invoicePaid).length,disc=all.reduce((s,m)=>s+(m.discountEnabled?n(m.discount):0),0),sales=all.reduce((s,m)=>s+salePrice(m)-(m.discountEnabled?n(m.discount):0),0),wh=all.reduce((s,m)=>s+wholesale(m.gigs),0);
- document.getElementById('stat-lines').textContent=lines;document.getElementById('stat-families').textContent=families;document.getElementById('stat-profit').textContent=money(profitTotal);document.getElementById('stat-unpaid').textContent=unpaid;
- document.getElementById('fin-sales').textContent=money(sales);document.getElementById('fin-wholesale').textContent=money(wh);document.getElementById('fin-discounts').textContent=money(disc);
- document.getElementById('recentFamilies').innerHTML=families?data.lines.flatMap(l=>l.families.map(f=>({l,f}))).slice(-3).reverse().map(({l,f})=>`<div class="member-row" style="margin-bottom:8px"><div class="line-main"><span class="line-avatar"><svg fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-users"/></svg></span><div class="member-info"><div class="empty-title">${esc(f.name)}</div><div class="member-details">${esc(l.name)} · ${f.members.length} أرقام</div></div></div><button class="textbtn" onclick="navigate('families')">فتح</button></div>`).join(''):`<div class="activity-empty"><div class="empty-illustration"><svg fill="none" stroke="currentColor" stroke-width="1.6"><use href="#i-users"/></svg></div><div><div class="empty-title">لسه مفيش عائلات</div><div class="empty-note">ابدأ بإضافة أول عيلة عندك.</div></div></div>`;
- document.getElementById('linesList').innerHTML=lines?data.lines.map(l=>{let ms=l.families.flatMap(f=>f.members),p=ms.reduce((s,m)=>s+profit(m),0);return `<article class="line-card"><div class="line-card-head"><div class="line-main"><span class="line-avatar"><svg fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-sim"/></svg></span><div><div class="line-name">${esc(l.name)}</div><div class="line-meta">${esc(l.number||'بدون رقم أساسي')} · ${l.families.length} عائلات</div></div></div><button class="secondary" onclick="openModal('family','${l.id}')">+ عيلة</button></div><div class="line-stats"><div class="mini-stat"><span>عدد أرقام العملاء</span><strong>${ms.length}</strong></div><div class="mini-stat"><span>صافي المكسب</span><strong style="color:var(--green)">${money(p)}</strong></div><div class="mini-stat"><span>فواتير مستحقة</span><strong>${ms.filter(m=>!m.invoicePaid).length}</strong></div></div></article>`}).join(''):empty('لسه مفيش خطوط','أضف أول خط أساسي علشان تبدأ تنظيم العائلات والأرقام.','openModal(\'line\')','إضافة أول خط');
- document.getElementById('familiesList').innerHTML=renderFamilies('all');
- document.getElementById('financeRows').innerHTML=all.length?all.map(m=>`<tr><td dir="ltr">${esc(m.number)}</td><td>${esc(m.gigs)} GB</td><td>${money(wholesale(m.gigs))}</td><td>${money(salePrice(m))}</td><td>${money(m.discountEnabled?m.discount:0)}</td><td style="color:${profit(m)>=0?'var(--green)':'var(--red)'}">${money(profit(m))}</td></tr>`).join(''):`<tr><td colspan="6" class="muted">لا توجد بيانات حتى الآن</td></tr>`;
+'use strict';
+
+const STORAGE_KEY = 'flexdesk_data_v1';
+const SALE_PRICES = Object.freeze({ 15: 240, 20: 270, 30: 340, 35: 380, 40: 420, 50: 500, 60: 565 });
+let data = loadData();
+let toastTimer = null;
+let editingFamilyId = null;
+let currentUser = null;
+
+function uid() { return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`; }
+function num(value) { const result = Number(value); return Number.isFinite(result) ? result : 0; }
+function money(value) { return `${num(value).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ج`; }
+function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char])); }
+function wholesale(gigs) { return num(gigs) * 8.5; }
+function salePrice(member) {
+  const gigs = num(member.gigs);
+  return Object.prototype.hasOwnProperty.call(SALE_PRICES, gigs) ? SALE_PRICES[gigs] : (member.saleOverride === '' || member.saleOverride == null ? null : num(member.saleOverride));
 }
-function renderFamilies(filter){let arr=data.lines.flatMap(l=>l.families.map(f=>({l,f})));if(filter==='unpaid')arr=arr.filter(x=>x.f.members.some(m=>!m.invoicePaid));if(filter==='discount')arr=arr.filter(x=>x.f.members.some(m=>m.discountEnabled&&n(m.discount)>0));if(!arr.length)return empty('مفيش عائلات هنا','أضف عيلة جديدة أو غيّر الفلتر.','openModal(\'family\')','إضافة عيلة');return arr.map(({l,f})=>`<article class="family-card"><div class="family-card-head"><div class="family-main"><span class="line-avatar" style="background:#e8f9fa;color:#1aa9b8"><svg fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-users"/></svg></span><div><div class="line-name">${esc(f.name)}</div><div class="line-meta">${esc(l.name)} · رقمك الشخصي: ${esc(f.personalNumber||'غير محدد')}</div></div></div><span class="family-count">${f.members.length} / 6</span></div><div class="member-list">${f.members.length?f.members.map(m=>`<div class="member-row"><div class="member-info"><div class="member-number">${esc(m.number)}</div><div class="member-details">${esc(m.gigs)} جيجا · دورة يوم ${esc(m.cycleDay||'1')} ${m.discountEnabled&&n(m.discount)>0?`<span class="status discount">خصم ${money(m.discount)}</span>`:''}</div><div style="margin-top:5px"><span class="status ${m.invoicePaid?'paid':'unpaid'}">${m.invoicePaid?'الفاتورة مدفوعة':'الفاتورة مستحقة'}</span></div></div><div class="member-profit"><strong>${money(profit(m))}</strong><span>صافي المكسب</span><div style="margin-top:5px"><button class="textbtn" onclick="editMember('${l.id}','${f.id}','${m.id}')">تعديل</button></div></div></div>`).join(''):`<div class="activity-empty">لا توجد أرقام في العيلة حتى الآن.</div>`}</div><div class="line-stats"><div class="mini-stat"><span>إجمالي مكسب العيلة</span><strong style="color:var(--green)">${money(f.members.reduce((s,m)=>s+profit(m),0))}</strong></div><div class="mini-stat"><span>مستحقات</span><strong>${f.members.filter(m=>!m.invoicePaid).length}</strong></div><div class="mini-stat"><span>إجمالي الخصم</span><strong>${money(f.members.reduce((s,m)=>s+(m.discountEnabled?n(m.discount):0),0))}</strong></div></div><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="secondary" onclick="openModal('member','${l.id}','${f.id}')" ${f.members.length>=6?'disabled':''}>+ إضافة رقم</button><button class="secondary" onclick="editFamily('${l.id}','${f.id}')">تعديل العيلة</button></div></article>`).join('')}
-document.querySelectorAll('#familyFilters .filter').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#familyFilters .filter').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById('familiesList').innerHTML=renderFamilies(b.dataset.filter)}));
-function fields(type,ctx={}){if(type==='line')return [{name:'name',label:'اسم الخط',placeholder:'مثال: الخط الرئيسي',required:true},{name:'number',label:'رقم الخط الأساسي',placeholder:'01xxxxxxxxx'}];if(type==='family')return [{name:'lineId',label:'الخط الأساسي',type:'select',options:data.lines.map(l=>[l.id,l.name]),value:ctx.lineId||data.lines[0]?.id,required:true},{name:'name',label:'اسم العيلة',placeholder:'مثال: عيلة أحمد',required:true},{name:'personalNumber',label:'رقمك الشخصي للعيلة',placeholder:'01xxxxxxxxx'}];if(type==='member')return [{name:'number',label:'رقم العميل',placeholder:'01xxxxxxxxx',required:true},{name:'gigs',label:'إجمالي الجيجا',placeholder:'مثال: 30',required:true},{name:'sale',label:'سعر البيع (يتحدد تلقائيًا)',placeholder:'يتحدد تلقائيًا حسب الباقة',required:true,readonly:true},{name:'discountEnabled',label:'هل يوجد خصم؟',type:'select',options:[['no','مفيش خصم'],['yes','فيه خصم']],value:'no'},{name:'discount',label:'قيمة الخصم بالجنيه',placeholder:'0'},{name:'invoicePaid',label:'حالة الفاتورة',type:'select',options:[['no','لسه مدفعتش'],['yes','مدفوعة']],value:'no'},{name:'cycleDay',label:'دورة الباقة',type:'select',options:[['1','يوم 1'],['16','يوم 16']],value:'1'}]}
-function openModal(type,lineId, familyId){modalMode=type;let ctx={lineId,familyId};document.getElementById('modalTitle').textContent=({line:'إضافة خط جديد',family:'إضافة عيلة جديدة',member:'إضافة رقم عميل'})[type];let fs=fields(type,ctx);document.getElementById('modalFields').innerHTML=fs.map(f=>`<div class="field ${f.name==='personalNumber'?'full':''}"><label>${f.label}</label>${f.type==='select'?`<select name="${f.name}" ${f.required?'required':''}>${f.options.map(([v,t])=>`<option value="${v}" ${String(f.value??'')===String(v)?'selected':''}>${t}</option>`).join('')}</select>`:`<input name="${f.name}" placeholder="${f.placeholder||''}" ${f.required?'required':''} ${f.readonly?'readonly':''} ${f.name==='sale'||f.name==='discount'?'inputmode="decimal"':''} ${f.name==='gigs'?'type="number" min="1" step="1" inputmode="numeric" oninput="syncSalePrice()"':''} value="${esc(f.value||'')}">`}</div>`).join('');document.getElementById('modalForm').dataset.lineId=lineId||'';document.getElementById('modalForm').dataset.familyId=familyId||'';if(type==='member')syncSalePrice();document.getElementById('modalBackdrop').classList.add('show')}
-function syncSalePrice(){const gigs=document.querySelector('#modalFields [name="gigs"]'),sale=document.querySelector('#modalFields [name="sale"]');if(!gigs||!sale)return;const amount=SALE_PRICES[n(gigs.value)];if(amount!==undefined){sale.value=String(amount);sale.readOnly=true;sale.placeholder='يتحدد تلقائيًا حسب الباقة';sale.dataset.autoValue=String(amount)}else{if(sale.dataset.autoValue&&sale.value===sale.dataset.autoValue)sale.value='';sale.readOnly=false;sale.placeholder='أدخل سعر البيع لهذه السعة';sale.dataset.autoValue=''}}
-function closeModal(){document.getElementById('modalBackdrop').classList.remove('show')}
-function editMember(lid,fid,mid){let l=data.lines.find(x=>x.id===lid),f=l?.families.find(x=>x.id===fid),m=f?.members.find(x=>x.id===mid);if(!m)return;modalMode='editMember';document.getElementById('modalTitle').textContent='تعديل بيانات الرقم';document.getElementById('modalFields').innerHTML=`<div class="field"><label>رقم العميل</label><input name="number" required value="${esc(m.number)}"></div><div class="field"><label>إجمالي الجيجا</label><input name="gigs" type="number" min="1" step="1" inputmode="numeric" oninput="syncSalePrice()" value="${esc(m.gigs)}"></div><div class="field"><label>سعر البيع (يتحدد تلقائيًا)</label><input name="sale" required inputmode="decimal" readonly value="${salePrice(m)}" placeholder="يتحدد تلقائيًا حسب الباقة"></div><div class="field"><label>هل يوجد خصم؟</label><select name="discountEnabled"><option value="no" ${!m.discountEnabled?'selected':''}>مفيش خصم</option><option value="yes" ${m.discountEnabled?'selected':''}>فيه خصم</option></select></div><div class="field"><label>قيمة الخصم</label><input name="discount" inputmode="decimal" value="${esc(m.discount||'0')}"></div><div class="field"><label>حالة الفاتورة</label><select name="invoicePaid"><option value="no" ${!m.invoicePaid?'selected':''}>لسه مدفعتش</option><option value="yes" ${m.invoicePaid?'selected':''}>مدفوعة</option></select></div><div class="field"><label>دورة الباقة</label><select name="cycleDay"><option value="1" ${m.cycleDay==='1'?'selected':''}>يوم 1</option><option value="16" ${m.cycleDay==='16'?'selected':''}>يوم 16</option></select></div>`;let form=document.getElementById('modalForm');form.dataset.lineId=lid;form.dataset.familyId=fid;form.dataset.memberId=mid;syncSalePrice();document.querySelector('.modal .form-actions button[type=submit]').textContent='حفظ التعديل';document.getElementById('modalBackdrop').classList.add('show')}
-function submitModal(e){e.preventDefault();let fd=new FormData(e.target),v=Object.fromEntries(fd.entries()),form=e.target;if(modalMode==='editMember'){let l=data.lines.find(x=>x.id===form.dataset.lineId),f=l?.families.find(x=>x.id===form.dataset.familyId),m=f?.members.find(x=>x.id===form.dataset.memberId);if(m)Object.assign(m,{number:v.number.trim(),gigs:v.gigs,sale:resolvedSale(v.gigs,v.sale),discountEnabled:v.discountEnabled==='yes',discount:v.discount||'0',invoicePaid:v.invoicePaid==='yes',cycleDay:v.cycleDay});document.querySelector('.modal .form-actions button[type=submit]').textContent='حفظ البيانات';toast('تم تحديث بيانات الرقم');closeModal();save();navigate('families');return}if(modalMode==='line'){data.lines.push({id:id(),name:v.name.trim(),number:v.number.trim(),families:[]});toast('تم إضافة الخط بنجاح')}else if(modalMode==='family'){let line=data.lines.find(x=>x.id===v.lineId);if(!line)return toast('أضف خط أساسي الأول');line.families.push({id:id(),name:v.name.trim(),personalNumber:v.personalNumber.trim(),members:[]});toast('تم إضافة العيلة')}else if(modalMode==='member'){let line=data.lines.find(x=>x.id===form.dataset.lineId),family=line?.families.find(x=>x.id===form.dataset.familyId);if(!family)return;if(family.members.length>=6)return toast('العيلة وصلت للحد الأقصى: 6 أرقام');family.members.push({id:id(),number:v.number.trim(),gigs:v.gigs,sale:resolvedSale(v.gigs,v.sale),discountEnabled:v.discountEnabled==='yes',discount:v.discount||'0',invoicePaid:v.invoicePaid==='yes',cycleDay:v.cycleDay});toast('تم إضافة الرقم وحساب المكسب')};closeModal();save();if(modalMode==='line')navigate('lines');else navigate('families')}
-function editFamily(lid,fid){const l=data.lines.find(x=>x.id===lid),f=l?.families.find(x=>x.id===fid);if(!f)return;const name=prompt('اسم العيلة',f.name);if(name===null)return;const personal=prompt('رقمك الشخصي للعيلة',f.personalNumber||'');if(personal===null)return;f.name=name.trim()||f.name;f.personalNumber=personal.trim();save();toast('تم تحديث العيلة')}
-function toast(msg){let el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2300)}
-function exportData(){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='flexdesk-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);toast('تم تجهيز النسخة الاحتياطية')}
-function importData(e){const file=e.target.files?.[0];if(!file)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!Array.isArray(x.lines))throw Error();data=x;save();toast('تم استيراد البيانات بنجاح')}catch{toast('ملف النسخة الاحتياطية غير صالح')}e.target.value=''};r.readAsText(file)}
-function showPrices(){alert('أسعار البيع حسب الباقة:\n'+Object.entries(SALE_PRICES).map(([g,p])=>`${g} جيجا: ${p} جنيه`).join('\n')+'\n\nسعر الجملة: عدد الجيجا × 8.5 جنيه.\nالمكسب: سعر البيع − الخصم − سعر الجملة.')}
-function clearData(){if(!confirm('متأكد إنك عايز تمسح كل الخطوط والعائلات والأرقام من هذا الجهاز؟'))return;data={lines:[]};save();toast('تم مسح البيانات')}
-render();
-if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+function discountValue(member) { return member.discountEnabled ? num(member.discount) : 0; }
+function profit(member) {
+  const sale = salePrice(member);
+  return sale == null ? null : sale - discountValue(member) - wholesale(member.gigs);
+}
+function normalizeMember(member) {
+  return {
+    id: member.id || uid(), number: String(member.number || ''), gigs: String(member.gigs ?? ''),
+    saleOverride: member.saleOverride ?? (Object.prototype.hasOwnProperty.call(SALE_PRICES, num(member.gigs)) ? '' : (member.sale ?? '')),
+    discountEnabled: Boolean(member.discountEnabled), discount: String(member.discount ?? '0'),
+    invoicePaid: Boolean(member.invoicePaid), cycleDay: String(member.cycleDay || '1')
+  };
+}
+function normalizeData(raw) {
+  if (raw && Array.isArray(raw.families)) {
+    return { families: raw.families.map(f => ({ id:f.id || uid(), name:f.name || 'عيلة بدون اسم', personalNumber:f.personalNumber || '', members:Array.isArray(f.members) ? f.members.map(normalizeMember) : [] })) };
+  }
+  // Migration from older versions: preserve each old family and all customer numbers.
+  if (raw && Array.isArray(raw.lines)) {
+    const families = raw.lines.flatMap(line => Array.isArray(line.families) ? line.families.map(f => ({
+      id:f.id || uid(), name:f.name || line.name || 'عيلة بدون اسم', personalNumber:f.personalNumber || '',
+      legacyLineName: line.name || '', legacyLineNumber: line.number || '',
+      members:Array.isArray(f.members) ? f.members.map(normalizeMember) : []
+    })) : []);
+    return { families };
+  }
+  return { families: [] };
+}
+function loadData() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    const normalized = normalizeData(stored ? JSON.parse(stored) : null);
+    // Persist the migration once so old records keep working in the new family-only structure.
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+    return normalized;
+  } catch (error) {
+    console.error('Could not read saved FlexDesk data', error);
+    return { families: [] };
+  }
+}
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); render(); }
+  catch (error) { toast('مساحة الحفظ ممتلئة. صدّر نسخة احتياطية أولًا.'); console.error(error); }
+}
+function allMembers() { return data.families.flatMap(f => f.members.map(m => ({ ...m, familyName:f.name, familyId:f.id }))); }
+function showWelcomeScreen() {
+  document.getElementById('appRoot').classList.add('hidden');
+  document.getElementById('authScreen').classList.add('hidden');
+  document.getElementById('splashScreen').classList.remove('hidden');
+}
+function showAuthScreen() {
+  document.getElementById('splashScreen').classList.add('hidden');
+  document.getElementById('authScreen').classList.remove('hidden');
+}
+function setAuthUser(user, showLogin = false) {
+  currentUser = user || null;
+  if (currentUser) {
+    document.getElementById('splashScreen').classList.add('hidden');
+    document.getElementById('authScreen').classList.add('hidden');
+    document.getElementById('appRoot').classList.remove('hidden');
+    document.getElementById('userEmail').textContent = currentUser.email || '';
+    document.getElementById('settingsUser').textContent = currentUser.email || '';
+    data = loadData();
+    render();
+  } else {
+    document.getElementById('appRoot').classList.add('hidden');
+    if (showLogin) {
+      document.getElementById('splashScreen').classList.add('hidden');
+      document.getElementById('authScreen').classList.remove('hidden');
+    }
+  }
+}
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(node => node.classList.add('hidden'));
+  const target = document.getElementById(`page-${page}`);
+  if (target) target.classList.remove('hidden');
+  document.querySelectorAll('.nav-item').forEach(node => node.classList.toggle('active', node.dataset.page === page));
+  window.scrollTo({ top:0, behavior:'smooth' });
+  render();
+}
+function emptyState(title, description, actionLabel='إضافة عيلة') {
+  return `<div class="empty-state"><svg><use href="#i-empty"/></svg><h3>${escapeHtml(title)}</h3><p>${escapeHtml(description)}</p><button class="btn btn-primary" style="margin-top:14px" onclick="openFamilyWizard()"><svg><use href="#i-plus"/></svg>${escapeHtml(actionLabel)}</button></div>`;
+}
+function render() {
+  const members = allMembers();
+  const unknownPriceCount = members.filter(member => salePrice(member) == null).length;
+  const totalProfit = members.reduce((sum, member) => sum + (profit(member) ?? 0), 0);
+  const unpaid = members.filter(member => !member.invoicePaid).length;
+  const discounts = members.reduce((sum, member) => sum + discountValue(member), 0);
+  const netSales = members.reduce((sum, member) => sum + (salePrice(member) ?? 0) - discountValue(member), 0);
+  const totalWholesale = members.reduce((sum, member) => sum + wholesale(member.gigs), 0);
+  document.getElementById('stat-members').textContent = members.length;
+  document.getElementById('stat-families').textContent = data.families.length;
+  document.getElementById('stat-profit').textContent = money(totalProfit);
+  document.getElementById('stat-unpaid').textContent = unpaid;
+  document.getElementById('fin-sales').textContent = money(netSales);
+  document.getElementById('fin-wholesale').textContent = money(totalWholesale);
+  document.getElementById('fin-discounts').textContent = money(discounts);
+  document.getElementById('recentFamilies').innerHTML = data.families.length
+    ? data.families.slice(-3).reverse().map(f => `<div class="activity-empty"><div class="family-icon"><svg><use href="#i-users"/></svg></div><div style="flex:1"><div class="family-name">${escapeHtml(f.name)}</div><div class="family-meta">${escapeHtml(f.personalNumber)} · ${f.members.length} أرقام</div></div><button class="textbtn" onclick="editFamily('${f.id}')">فتح</button></div>`).join('')
+    : `<div class="activity-empty">لسه مفيش عائلات. اضغط على «إضافة عيلة جديدة» للبدء.</div>`;
+  document.getElementById('familiesList').innerHTML = renderFamilies('all');
+  document.getElementById('financeRows').innerHTML = members.length ? members.map(m => {
+    const sale = salePrice(m), profitValue = profit(m);
+    return `<tr><td dir="ltr">${escapeHtml(m.number)}</td><td>${escapeHtml(m.gigs)} GB</td><td>${money(wholesale(m.gigs))}</td><td>${sale == null ? 'غير محدد' : money(sale)}</td><td>${money(discountValue(m))}</td><td style="color:${profitValue == null ? 'var(--orange)' : profitValue >= 0 ? 'var(--green)' : 'var(--red)'}">${profitValue == null ? 'أدخل سعر البيع' : money(profitValue)}</td></tr>`;
+  }).join('') : `<tr><td colspan="6" class="muted">لا توجد بيانات حتى الآن</td></tr>`;
+  if (unknownPriceCount) {
+    document.getElementById('financeRows').insertAdjacentHTML('beforeend', `<tr><td colspan="6" class="muted">تنبيه: ${unknownPriceCount} رقم بسعة غير موجودة في جدول البيع ويحتاج سعر بيع يدوي.</td></tr>`);
+  }
+}
+function renderFamilies(filter) {
+  let families = data.families.slice();
+  if (filter === 'unpaid') families = families.filter(f => f.members.some(m => !m.invoicePaid));
+  if (filter === 'discount') families = families.filter(f => f.members.some(m => m.discountEnabled && num(m.discount) > 0));
+  if (!families.length) return emptyState('مفيش عائلات هنا', 'أضف عيلة واحدة، وسجّل رقمك الشخصي وأرقام العملاء بداخلها.');
+  return families.map(f => {
+    const total = f.members.reduce((s,m) => s + (profit(m) ?? 0), 0);
+    const unpaid = f.members.filter(m => !m.invoicePaid).length;
+    const discount = f.members.reduce((s,m) => s + discountValue(m), 0);
+    return `<article class="family-card">
+      <div class="family-card-head"><div class="family-heading"><span class="family-icon"><svg><use href="#i-users"/></svg></span><div><div class="family-name">${escapeHtml(f.name)}</div><div class="family-meta">رقمك الشخصي: ${escapeHtml(f.personalNumber || 'غير محدد')}</div></div></div><span class="family-count">${f.members.length} / 6 أرقام</span></div>
+      <div class="member-list">${f.members.length ? f.members.map(m => {
+        const sale = salePrice(m), gain = profit(m);
+        return `<div class="member-row"><div><div class="member-number">${escapeHtml(m.number)}</div><div class="member-details">${escapeHtml(m.gigs)} جيجا · جملة ${money(wholesale(m.gigs))} · بيع ${sale == null ? 'غير محدد' : money(sale)} · خصم ${money(discountValue(m))}</div><div class="member-badges"><span class="status ${m.invoicePaid?'paid':'unpaid'}">${m.invoicePaid?'الفاتورة مدفوعة':'الفاتورة مستحقة'}</span><span class="status">دورة يوم ${escapeHtml(m.cycleDay)}</span>${m.discountEnabled && num(m.discount)>0 ? '<span class="status discount">خصم</span>' : ''}</div></div><div class="member-money"><strong>${gain == null ? '—' : money(gain)}</strong><span>صافي المكسب</span></div></div>`;
+      }).join('') : '<div class="activity-empty">لا توجد أرقام مسجلة في العيلة.</div>'}</div>
+      <div class="family-footer"><div class="family-summary"><span>إجمالي المكسب<strong>${money(total)}</strong></span><span>فواتير مستحقة<strong>${unpaid}</strong></span><span>الخصومات<strong>${money(discount)}</strong></span></div><button class="btn btn-soft" onclick="editFamily('${f.id}')">تعديل العيلة</button></div>
+    </article>`;
+  }).join('');
+}
+function setFamilyFilters() {
+  document.querySelectorAll('#familyFilters .filter').forEach(button => {
+    button.addEventListener('click', () => {
+      document.querySelectorAll('#familyFilters .filter').forEach(item => item.classList.remove('active'));
+      button.classList.add('active');
+      document.getElementById('familiesList').innerHTML = renderFamilies(button.dataset.filter);
+    });
+  });
+}
+function memberEntryMarkup(index, member={}) {
+  const number = escapeHtml(member.number || '');
+  const gigs = escapeHtml(member.gigs || '');
+  const saleOverride = escapeHtml(member.saleOverride || '');
+  const discount = escapeHtml(member.discount ?? '0');
+  const discountEnabled = Boolean(member.discountEnabled);
+  const invoicePaid = Boolean(member.invoicePaid);
+  const cycleDay = String(member.cycleDay || '1');
+  return `<div class="member-entry" data-member-entry>
+    <div class="member-entry-head"><strong>رقم العميل ${index + 1}</strong>${index > 0 ? `<button class="remove-member" type="button" onclick="removeMemberRow(this)">حذف الرقم</button>` : ''}</div>
+    <div class="member-fields">
+      <div class="field"><label>رقم العميل</label><input data-field="number" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" value="${number}"></div>
+      <div class="field"><label>عدد الجيجا</label><input data-field="gigs" type="number" min="1" step="1" inputmode="numeric" placeholder="مثال: 30" value="${gigs}" oninput="updateFamilyPreviews()"></div>
+      <div class="field"><label>هل يوجد خصم؟</label><select data-field="discountEnabled" onchange="toggleDiscountField(this);updateFamilyPreviews()"><option value="no" ${discountEnabled?'':'selected'}>مفيش خصم</option><option value="yes" ${discountEnabled?'selected':''}>فيه خصم</option></select></div>
+      <div class="field ${discountEnabled?'':'hidden'}" data-discount-field><label>قيمة الخصم بالجنيه</label><input data-field="discount" type="number" min="0" step="0.01" inputmode="decimal" value="${discount}" oninput="updateFamilyPreviews()"></div>
+      <div class="field"><label>حالة الفاتورة</label><select data-field="invoicePaid"><option value="no" ${invoicePaid?'':'selected'}>لسه مدفعتش</option><option value="yes" ${invoicePaid?'selected':''}>مدفوعة</option></select></div>
+      <div class="field"><label>دورة الباقة</label><select data-field="cycleDay"><option value="1" ${cycleDay==='1'?'selected':''}>يوم 1</option><option value="16" ${cycleDay==='16'?'selected':''}>يوم 16</option></select></div>
+      <div class="field wide ${Object.prototype.hasOwnProperty.call(SALE_PRICES, num(member.gigs))?'hidden':''}" data-manual-sale-field><label>سعر البيع (للباقات غير الموجودة بالجدول فقط)</label><input data-field="saleOverride" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر البيع" value="${saleOverride}" oninput="updateFamilyPreviews()"></div>
+    </div>
+    <div class="price-preview" data-price-preview><div class="price-chip"><span>سعر الجملة</span><strong data-wholesale>—</strong></div><div class="price-chip"><span>سعر البيع</span><strong data-sale>—</strong></div><div class="price-chip profit"><span>المكسب بعد الخصم</span><strong data-profit>—</strong></div></div>
+    <div class="price-warning hidden" data-price-warning>الباقة دي مش موجودة في جدول البيع. أدخل سعر البيع يدويًا علشان يتحسب المكسب.</div>
+  </div>`;
+}
+function openFamilyWizard(familyId=null) {
+  editingFamilyId = familyId;
+  const family = familyId ? data.families.find(item => item.id === familyId) : null;
+  if (familyId && !family) return;
+  document.getElementById('familyModalTitle').textContent = family ? 'تعديل العيلة' : 'إضافة عيلة جديدة';
+  document.getElementById('familyName').value = family?.name || '';
+  document.getElementById('personalNumber').value = family?.personalNumber || '';
+  const rows = family?.members?.length ? family.members : [{}];
+  document.getElementById('familyMembersEditor').innerHTML = rows.map((m,index) => memberEntryMarkup(index,m)).join('');
+  updateFamilyPreviews();
+  refreshMemberCount();
+  document.getElementById('familyBackdrop').classList.add('show');
+}
+function editFamily(familyId) { openFamilyWizard(familyId); }
+function closeFamilyWizard() { document.getElementById('familyBackdrop').classList.remove('show'); editingFamilyId = null; }
+function addMemberRow() {
+  const container = document.getElementById('familyMembersEditor');
+  const count = container.querySelectorAll('[data-member-entry]').length;
+  if (count >= 6) return toast('العيلة وصلت للحد الأقصى: 6 أرقام');
+  container.insertAdjacentHTML('beforeend', memberEntryMarkup(count,{}));
+  refreshMemberCount();
+  updateFamilyPreviews();
+}
+function removeMemberRow(button) {
+  const row = button.closest('[data-member-entry]');
+  row?.remove();
+  document.querySelectorAll('[data-member-entry] .member-entry-head strong').forEach((el,index) => { el.textContent = `رقم العميل ${index+1}`; });
+  document.querySelectorAll('[data-member-entry] .remove-member').forEach(el => { el.style.display = document.querySelectorAll('[data-member-entry]').length > 1 ? '' : 'none'; });
+  refreshMemberCount();
+}
+function refreshMemberCount() {
+  const count = document.querySelectorAll('[data-member-entry]').length;
+  document.getElementById('memberCountBadge').textContent = `${count} / 6`;
+  document.getElementById('addMemberRowButton').disabled = count >= 6;
+  document.getElementById('addMemberRowButton').style.opacity = count >= 6 ? '.5' : '1';
+}
+function toggleDiscountField(select) {
+  const row = select.closest('[data-member-entry]');
+  const field = row.querySelector('[data-discount-field]');
+  field.classList.toggle('hidden', select.value !== 'yes');
+  if (select.value !== 'yes') row.querySelector('[data-field="discount"]').value = '0';
+}
+function updateFamilyPreviews() {
+  document.querySelectorAll('[data-member-entry]').forEach(row => {
+    const gigs = num(row.querySelector('[data-field="gigs"]').value);
+    const discountEnabled = row.querySelector('[data-field="discountEnabled"]').value === 'yes';
+    const discount = discountEnabled ? num(row.querySelector('[data-field="discount"]').value) : 0;
+    const manualInput = row.querySelector('[data-field="saleOverride"]');
+    const isKnown = Object.prototype.hasOwnProperty.call(SALE_PRICES,gigs);
+    const manualField = row.querySelector('[data-manual-sale-field]');
+    manualField.classList.toggle('hidden', !gigs || isKnown);
+    const sale = isKnown ? SALE_PRICES[gigs] : (manualInput.value === '' ? null : num(manualInput.value));
+    const whole = gigs ? wholesale(gigs) : null;
+    const gain = sale == null || !gigs ? null : sale - discount - whole;
+    row.querySelector('[data-wholesale]').textContent = whole == null ? '—' : money(whole);
+    row.querySelector('[data-sale]').textContent = sale == null ? '—' : money(sale);
+    row.querySelector('[data-profit]').textContent = gain == null ? '—' : money(gain);
+    row.querySelector('[data-price-warning]').classList.toggle('hidden', !gigs || isKnown || manualInput.value !== '');
+  });
+}
+function saveFamilyWizard(event) {
+  event.preventDefault();
+  const name = document.getElementById('familyName').value.trim();
+  const personalNumber = document.getElementById('personalNumber').value.trim();
+  if (!name || !personalNumber) return toast('اكتب اسم العيلة ورقمك الشخصي');
+  const rows = [...document.querySelectorAll('[data-member-entry]')];
+  if (!rows.length || rows.length > 6) return toast('العيلة لازم تضم من رقم إلى 6 أرقام');
+  const members = [];
+  for (const row of rows) {
+    const get = key => row.querySelector(`[data-field="${key}"]`)?.value ?? '';
+    const number = get('number').trim();
+    const gigs = get('gigs').trim();
+    if (!number && !gigs) continue;
+    if (!number || !gigs || num(gigs) <= 0) return toast('أكمل رقم العميل وعدد الجيجا لكل رقم');
+    const discountEnabled = get('discountEnabled') === 'yes';
+    const saleOverride = get('saleOverride').trim();
+    if (!Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) && saleOverride === '') return toast(`أدخل سعر البيع اليدوي لباقة ${gigs} جيجا`);
+    members.push({
+      id: uid(), number, gigs, saleOverride: Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) ? '' : saleOverride,
+      discountEnabled, discount: discountEnabled ? (get('discount') || '0') : '0',
+      invoicePaid: get('invoicePaid') === 'yes', cycleDay: get('cycleDay') || '1'
+    });
+  }
+  if (!members.length) return toast('أضف رقم عميل واحد على الأقل');
+  const family = editingFamilyId ? data.families.find(f => f.id === editingFamilyId) : null;
+  if (family) Object.assign(family,{name,personalNumber,members});
+  else data.families.push({id:uid(),name,personalNumber,members});
+  const wasEditing = Boolean(editingFamilyId);
+  closeFamilyWizard();
+  save();
+  navigate('families');
+  toast(wasEditing ? 'تم تحديث العيلة والأرقام' : 'تم إضافة العيلة والأرقام بنجاح');
+}
+function toast(message) {
+  const element = document.getElementById('toast');
+  element.textContent = message;
+  element.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => element.classList.remove('show'),2600);
+}
+function exportData() {
+  const blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url; anchor.download = `flexdesk-backup-${new Date().toISOString().slice(0,10)}.json`;
+  anchor.click(); URL.revokeObjectURL(url); toast('تم تجهيز النسخة الاحتياطية');
+}
+function importData(event) {
+  const file = event.target.files?.[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try { data = normalizeData(JSON.parse(reader.result)); save(); toast('تم استيراد البيانات بنجاح'); }
+    catch { toast('ملف النسخة الاحتياطية غير صالح'); }
+    event.target.value = '';
+  };
+  reader.readAsText(file);
+}
+function showPrices() {
+  alert('سعر الجملة = عدد الجيجا × 8.5 جنيه\n\nأسعار البيع:\n' + Object.entries(SALE_PRICES).map(([g,p]) => `${g} جيجا: ${p} جنيه`).join('\n') + '\n\nالمكسب = سعر البيع − الخصم − سعر الجملة.');
+}
+function togglePassword() {
+  const input = document.getElementById('authPassword');
+  input.type = input.type === 'password' ? 'text' : 'password';
+}
+function logoutApp() {
+  if (window.flexAuthSignOut) window.flexAuthSignOut();
+  else toast('تسجيل الدخول غير متصل بعد.');
+}
+window.showWelcomeScreen = showWelcomeScreen;
+window.showAuthScreen = showAuthScreen;
+window.setAuthUser = setAuthUser;
+window.navigate = navigate;
+window.openFamilyWizard = openFamilyWizard;
+window.editFamily = editFamily;
+window.closeFamilyWizard = closeFamilyWizard;
+window.addMemberRow = addMemberRow;
+window.removeMemberRow = removeMemberRow;
+window.toggleDiscountField = toggleDiscountField;
+window.updateFamilyPreviews = updateFamilyPreviews;
+window.saveFamilyWizard = saveFamilyWizard;
+window.exportData = exportData;
+window.importData = importData;
+window.showPrices = showPrices;
+window.togglePassword = togglePassword;
+window.logoutApp = logoutApp;
+window.addEventListener('DOMContentLoaded', setFamilyFilters);
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(error => console.warn('Service worker registration failed', error)));
+}
