@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#101c35">
+  <meta name="theme-color" content="#100b2c">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="FlexDesk">
@@ -12,10 +12,10 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <title>FlexDesk — إدارة WE Flex</title>
-  <link rel="stylesheet" href="./styles.css?v=12">
-  <script src="./firebase-config.js?v=12"></script>
-  <script defer src="./app.js?v=12"></script>
-  <script type="module" src="./auth.js?v=12"></script>
+  <link rel="stylesheet" href="./styles.css?v=13">
+  <script src="./firebase-config.js?v=13"></script>
+  <script defer src="./app.js?v=13"></script>
+  <script type="module" src="./auth.js?v=13"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
@@ -37,6 +37,13 @@
  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
  <symbol id="i-empty" viewBox="0 0 24 24"><path d="M4 7h16l1 13H3L4 7Z"/><path d="M8 7a4 4 0 0 1 8 0M9 12h6"/></symbol>
+ <symbol id="i-edit" viewBox="0 0 24 24"><path d="m14 5 5 5M4 20l4.4-.9L19 8.5a2.1 2.1 0 0 0-3-3L5.4 16.1 4 20Z"/><path d="M12 20h8"/></symbol>
+ <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></symbol>
+ <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5m7-7-7 7 7 7"/></symbol>
+ <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5L12 3Z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16ZM5 2l.6 2.4L8 5l-2.4.6L5 8l-.6-2.4L2 5l2.4-.6L5 2Z"/></symbol>
+ <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></symbol>
+ <symbol id="i-coins" viewBox="0 0 24 24"><ellipse cx="9" cy="6" rx="6" ry="3"/><path d="M3 6v5c0 1.7 2.7 3 6 3 1 0 2-.1 2.8-.4M3 11v5c0 1.7 2.7 3 6 3 1.2 0 2.3-.2 3.2-.5M15 10c3.3 0 6 1.3 6 3s-2.7 3-6 3-6-1.3-6-3 2.7-3 6-3ZM9 13v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></symbol>
+
 </svg>
 
 <section class="screen splash-screen" id="splashScreen">
@@ -77,7 +84,7 @@
 <div class="app hidden" id="appRoot">
  <header class="topbar"><div class="shell">
   <div class="toprow"><div class="brand"><div class="app-logo"><svg><use href="#i-bolt"/></svg></div><div><div class="brandname">FlexDesk</div><div class="brandtag">إدارة خطوط WE Flex</div></div></div><div class="top-actions"><span class="user-email" id="userEmail"></span><button class="iconbtn" aria-label="الإعدادات" onclick="navigate('settings')"><svg><use href="#i-settings"/></svg></button></div></div>
-  <div class="welcome"><div class="eyebrow">مساحة عملك</div><h1>كل خطوطك.. في مكان واحد</h1><p>تابع العائلات والباقات والفواتير والمكسب بسهولة.</p></div>
+  <div class="welcome welcome-hero"><div class="welcome-copy"><div class="eyebrow"><svg class="inline-sparkle"><use href="#i-sparkles"/></svg> مساحة عملك</div><h1>كل خطوطك..<br><span>في مكان واحد</span></h1><p>تابع العائلات والباقات والفواتير والمكسب بسهولة.</p><div class="welcome-pills"><span><svg><use href="#i-users"/></svg> عائلاتك</span><span><svg><use href="#i-chart"/></svg> مكسبك</span></div></div><img class="welcome-mascot" src="./mascot.png" alt="شخصية FlexDesk" loading="eager"></div>
  </div></header>
  <main class="shell">
   <section class="page" id="page-home">
@@ -92,6 +99,9 @@
    <div class="panel recent-panel"><div class="panel-title"><h3>آخر العائلات</h3><button class="textbtn" onclick="navigate('families')">عرض الكل</button></div><div id="recentFamilies"></div></div>
   </section>
   <section class="page hidden" id="page-families"><div class="pagebar"><div><h1>العائلات</h1><p>كل عيلة ورقمك الشخصي وأرقام عملائها</p></div><button class="btn btn-primary" onclick="openFamilyWizard()"><svg><use href="#i-plus"/></svg>إضافة عيلة</button></div><div class="filters" id="familyFilters"><button class="filter active" data-filter="all">الكل</button><button class="filter" data-filter="unpaid">فواتير مستحقة</button><button class="filter" data-filter="discount">عليها خصم</button></div><div class="family-list" id="familiesList"></div></section>
+  <section class="page hidden" id="page-family-details">
+   <div id="familyDetailsContent"></div>
+  </section>
   <section class="page hidden" id="page-finance"><div class="pagebar"><div><h1>الحسابات</h1><p>ملخص البيع والجملة والخصومات والمكسب</p></div><span class="period">جنيه مصري</span></div><div class="finance-grid"><div class="finance-card"><div class="stat-label">إجمالي البيع الصافي</div><div class="stat-value" id="fin-sales">0 ج</div></div><div class="finance-card"><div class="stat-label">إجمالي الجملة</div><div class="stat-value" id="fin-wholesale">0 ج</div></div><div class="finance-card"><div class="stat-label">إجمالي الخصومات</div><div class="stat-value" id="fin-discounts">0 ج</div></div></div><div class="panel"><div class="panel-title"><h3>تفاصيل الأرقام</h3><button class="textbtn" onclick="navigate('families')">إدارة العائلات</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>رقم العميل</th><th>الجيجا</th><th>الجملة</th><th>البيع</th><th>الخصم</th><th>المكسب</th></tr></thead><tbody id="financeRows"><tr><td colspan="6" class="muted">لا توجد بيانات حتى الآن</td></tr></tbody></table></div></div></section>
   <section class="page hidden" id="page-settings"><div class="pagebar"><div><h1>الإعدادات</h1><p>النسخ الاحتياطي والحساب</p></div></div><div class="settings-list"><div class="setting-row"><span class="setting-icon"><svg><use href="#i-download"/></svg></span><div><strong>تصدير نسخة احتياطية</strong><small>حفظ نسخة من بيانات حسابك في ملف JSON</small></div><button class="btn btn-soft push" onclick="exportData()">تصدير</button></div><div class="setting-row"><span class="setting-icon"><svg><use href="#i-upload"/></svg></span><div><strong>استيراد نسخة احتياطية</strong><small>استعادة نسخة احتياطية إلى حسابك الحالي</small></div><button class="btn btn-soft push" onclick="document.getElementById('importFile').click()">استيراد</button><input class="hidden" id="importFile" type="file" accept="application/json" onchange="importData(event)"></div><div class="setting-row"><span class="setting-icon"><svg><use href="#i-discount"/></svg></span><div><strong>جدول أسعار البيع والجملة</strong><small>الجملة 8.5 جنيه لكل جيجا · البيع حسب الباقة</small></div><button class="btn btn-soft push" onclick="showPrices()">عرض الأسعار</button></div><div class="setting-row"><span class="setting-icon"><svg><use href="#i-logout"/></svg></span><div><strong>تسجيل الخروج</strong><small id="settingsUser"></small></div><button class="btn btn-soft push" onclick="logoutApp()">خروج</button></div></div><p class="settings-note" id="syncStatus" data-state="idle">سجّل الدخول لمزامنة بيانات حسابك بين أجهزتك. كل حساب يرى بياناته فقط.</p></section>
  </main>
@@ -99,6 +109,32 @@
 </div>
 
 <div class="modal-backdrop" id="familyBackdrop" onclick="if(event.target===this)closeFamilyWizard()"><div class="modal family-modal"><div class="modal-head"><div><h3 id="familyModalTitle">إضافة عيلة جديدة</h3><p class="modal-subtitle">أدخل رقم خطك الأساسي ودورة باقته، ثم أرقام العملاء</p></div><button class="close" type="button" onclick="closeFamilyWizard()">×</button></div><form id="familyForm" onsubmit="saveFamilyWizard(event)"><div class="family-base-fields"><div class="field"><label for="personalNumber">رقم خطك الأساسي</label><input id="personalNumber" name="personalNumber" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" required></div><div class="field"><label for="personalCycleDay">دورة باقة خطك الأساسي</label><select id="personalCycleDay" name="personalCycleDay" required><option value="">اختار يوم الباقة</option><option value="1">يوم 1</option><option value="16">يوم 16</option></select></div></div><div class="members-heading"><div><strong>أرقام العملاء</strong><small>تقدر تضيف حتى 6 أرقام في العيلة</small></div><span id="memberCountBadge">0 / 6</span></div><div id="familyMembersEditor" class="family-members-editor"></div><button class="btn btn-add-member" id="addMemberRowButton" type="button" onclick="addMemberRow()"><svg><use href="#i-plus"/></svg>إضافة رقم للعميل</button><div class="form-actions"><button class="btn btn-primary" type="submit">حفظ العيلة</button><button class="btn btn-soft" type="button" onclick="closeFamilyWizard()">إلغاء</button></div></form></div></div>
+
+<div class="modal-backdrop" id="memberEditBackdrop" onclick="if(event.target===this)closeMemberEdit()">
+ <div class="modal member-edit-modal"><div class="modal-head"><div><h3>تعديل بيانات الرقم</h3><p class="modal-subtitle">حدّث بيانات العميل وسيتم إعادة حساب المكسب تلقائيًا</p></div><button class="close" type="button" onclick="closeMemberEdit()">×</button></div>
+  <form id="memberEditForm" onsubmit="saveMemberEdit(event)">
+   <div class="member-edit-grid">
+    <div class="field wide"><label for="editMemberNumber">رقم العميل</label><input id="editMemberNumber" type="tel" inputmode="tel" required placeholder="01xxxxxxxxx"></div>
+    <div class="field"><label for="editMemberGigs">عدد الجيجا</label><input id="editMemberGigs" type="number" min="1" step="1" required inputmode="numeric" oninput="updateMemberEditPreview()"></div>
+    <div class="field"><label for="editMemberCycle">دورة الباقة</label><select id="editMemberCycle"><option value="1">يوم 1</option><option value="16">يوم 16</option></select></div>
+    <div class="field"><label for="editMemberDiscountEnabled">هل يوجد خصم؟</label><select id="editMemberDiscountEnabled" onchange="toggleMemberEditDiscount();updateMemberEditPreview()"><option value="no">مفيش خصم</option><option value="yes">فيه خصم</option></select></div>
+    <div class="field hidden" id="editMemberDiscountWrap"><label for="editMemberDiscount">قيمة الخصم بالجنيه</label><input id="editMemberDiscount" type="number" min="0" step="0.01" inputmode="decimal" value="0" oninput="updateMemberEditPreview()"></div>
+    <div class="field"><label for="editMemberInvoice">حالة الفاتورة</label><select id="editMemberInvoice"><option value="no">لسه مدفعتش</option><option value="yes">مدفوعة</option></select></div>
+    <div class="field wide hidden" id="editMemberSaleWrap"><label for="editMemberSale">سعر البيع اليدوي</label><input id="editMemberSale" type="number" min="0" step="0.01" inputmode="decimal" oninput="updateMemberEditPreview()"></div>
+   </div>
+   <div class="price-preview edit-price-preview"><div class="price-chip"><span>سعر الجملة</span><strong id="editPreviewWholesale">—</strong></div><div class="price-chip"><span>سعر البيع</span><strong id="editPreviewSale">—</strong></div><div class="price-chip profit"><span>المكسب بعد الخصم</span><strong id="editPreviewProfit">—</strong></div></div>
+   <div class="form-actions"><button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg> حفظ التعديل</button><button class="btn btn-soft" type="button" onclick="closeMemberEdit()">إلغاء</button></div>
+  </form>
+ </div>
+</div>
+<div class="confirm-backdrop" id="confirmBackdrop" role="presentation">
+ <div class="confirm-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="confirm-visual"><svg><use href="#i-trash"/></svg></div>
+  <h3 id="confirmTitle">تأكيد الحذف</h3><p id="confirmMessage"></p>
+  <div class="confirm-actions"><button class="btn btn-soft" type="button" onclick="closeConfirmDialog()">إلغاء</button><button class="btn btn-danger" id="confirmActionButton" type="button" onclick="runConfirmAction()">حذف نهائي</button></div>
+ </div>
+</div>
+
 <div class="toast" id="toast" role="status"></div>
 </body>
 </html>

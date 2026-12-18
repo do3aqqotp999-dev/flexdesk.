@@ -10,6 +10,9 @@ let data = { families: [] };
 let toastTimer = null;
 let editingFamilyId = null;
 let currentUser = null;
+let activeFamilyId = null;
+let editingMemberContext = null;
+let pendingConfirmAction = null;
 
 function uid() { return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`; }
 function num(value) { const result = Number(value); return Number.isFinite(result) ? result : 0; }
@@ -232,9 +235,10 @@ function render() {
   document.getElementById('fin-wholesale').textContent = money(totalWholesale);
   document.getElementById('fin-discounts').textContent = money(discounts);
   document.getElementById('recentFamilies').innerHTML = data.families.length
-    ? data.families.slice(-3).reverse().map(f => `<div class="activity-empty family-activity"><div class="family-icon"><svg><use href="#i-phone"/></svg></div><div style="flex:1;min-width:0"><div class="family-number-title" dir="ltr">${escapeHtml(f.personalNumber || 'رقم غير محدد')}</div><div class="family-meta">${f.members.length} خطوط · دورة يوم ${escapeHtml(f.personalCycleDay || 'غير محدد')}</div></div><button class="textbtn" onclick="editFamily('${f.id}')">فتح</button></div>`).join('')
+    ? data.families.slice(-3).reverse().map(f => `<div class="activity-empty family-activity"><div class="family-icon"><svg><use href="#i-phone"/></svg></div><div style="flex:1;min-width:0"><div class="family-number-title" dir="ltr">${escapeHtml(f.personalNumber || 'رقم غير محدد')}</div><div class="family-meta">${f.members.length} خطوط · دورة يوم ${escapeHtml(f.personalCycleDay || 'غير محدد')}</div></div><button class="textbtn" onclick="openFamilyDetails('${f.id}')">فتح التفاصيل</button></div>`).join('')
     : `<div class="activity-empty">لسه مفيش عائلات. اضغط على «إضافة عيلة جديدة» للبدء.</div>`;
   document.getElementById('familiesList').innerHTML = renderFamilies('all');
+  if (activeFamilyId && !document.getElementById('page-family-details').classList.contains('hidden')) renderFamilyDetails();
   document.getElementById('financeRows').innerHTML = members.length ? members.map(m => {
     const sale = salePrice(m), profitValue = profit(m);
     return `<tr><td dir="ltr">${escapeHtml(m.number)}</td><td>${escapeHtml(m.gigs)} GB</td><td>${money(wholesale(m.gigs))}</td><td>${sale == null ? 'غير محدد' : money(sale)}</td><td>${money(discountValue(m))}</td><td style="color:${profitValue == null ? 'var(--orange)' : profitValue >= 0 ? 'var(--green)' : 'var(--red)'}">${profitValue == null ? 'أدخل سعر البيع' : money(profitValue)}</td></tr>`;
@@ -248,25 +252,200 @@ function renderFamilies(filter) {
   if (filter === 'unpaid') families = families.filter(f => f.members.some(m => !m.invoicePaid));
   if (filter === 'discount') families = families.filter(f => f.members.some(m => m.discountEnabled && num(m.discount) > 0));
   if (!families.length) return emptyState('مفيش عائلات هنا', 'أضف عيلة واحدة، وسجّل رقمك الشخصي وأرقام العملاء بداخلها.');
-  return families.map(f => {
+  return families.map((f, index) => {
     const total = f.members.reduce((s,m) => s + (profit(m) ?? 0), 0);
     const unpaid = f.members.filter(m => !m.invoicePaid).length;
     const discount = f.members.reduce((s,m) => s + discountValue(m), 0);
-    return `<article class="family-card">
-      <div class="family-card-banner">
+    const colors = ['violet','blue','pink','cyan'];
+    return `<article class="family-card family-card-${colors[index % colors.length]}">
+      <button class="family-card-open" type="button" onclick="openFamilyDetails('${f.id}')" aria-label="عرض تفاصيل الرقم ${escapeHtml(f.personalNumber)}">
+       <div class="family-card-banner">
         <div class="family-card-mark"><svg><use href="#i-phone"/></svg></div>
         <div class="family-card-identity"><span class="family-card-label">رقمك الأساسي</span><strong class="family-number-title" dir="ltr">${escapeHtml(f.personalNumber || 'رقم غير محدد')}</strong></div>
         <span class="family-cycle-badge ${f.personalCycleDay === '16' ? 'day-16' : f.personalCycleDay === '1' ? 'day-1' : 'cycle-unset'}">${f.personalCycleDay ? `باقة يوم ${escapeHtml(f.personalCycleDay)}` : 'حدد دورة الباقة'}</span>
-      </div>
-      <div class="family-card-progress"><div class="family-count">${f.members.length} من 6 خطوط</div><div class="family-progress-track"><span style="width:${Math.min(100, (f.members.length / 6) * 100)}%"></span></div></div>
-      <div class="member-list">${f.members.length ? f.members.map(m => {
-        const sale = salePrice(m), gain = profit(m);
-        return `<div class="member-row"><div><div class="member-number">${escapeHtml(m.number)}</div><div class="member-details">${escapeHtml(m.gigs)} جيجا · جملة ${money(wholesale(m.gigs))} · بيع ${sale == null ? 'غير محدد' : money(sale)} · خصم ${money(discountValue(m))}</div><div class="member-badges"><span class="status ${m.invoicePaid?'paid':'unpaid'}">${m.invoicePaid?'الفاتورة مدفوعة':'الفاتورة مستحقة'}</span><span class="status">دورة يوم ${escapeHtml(m.cycleDay)}</span>${m.discountEnabled && num(m.discount)>0 ? '<span class="status discount">خصم</span>' : ''}</div></div><div class="member-money"><strong>${gain == null ? '—' : money(gain)}</strong><span>صافي المكسب</span></div></div>`;
-      }).join('') : '<div class="activity-empty">لا توجد أرقام مسجلة في العيلة.</div>'}</div>
-      <div class="family-footer"><div class="family-summary"><span>إجمالي المكسب<strong>${money(total)}</strong></span><span>فواتير مستحقة<strong>${unpaid}</strong></span><span>الخصومات<strong>${money(discount)}</strong></span></div><button class="btn btn-soft" onclick="editFamily('${f.id}')">تعديل العيلة</button></div>
+       </div>
+       <div class="family-card-progress"><div class="family-count">${f.members.length} من 6 خطوط</div><div class="family-progress-track"><span style="width:${Math.min(100, (f.members.length / 6) * 100)}%"></span></div><span class="family-open-hint">عرض التفاصيل <svg><use href="#i-arrow-left"/></svg></span></div>
+      </button>
+      <div class="family-footer"><div class="family-summary"><span>صافي المكسب<strong>${money(total)}</strong></span><span>فواتير مستحقة<strong>${unpaid}</strong></span><span>الخصومات<strong>${money(discount)}</strong></span></div></div>
     </article>`;
   }).join('');
 }
+
+function openFamilyDetails(familyId) {
+  const family = data.families.find(item => item.id === familyId);
+  if (!family) return toast('العيلة دي مش موجودة');
+  activeFamilyId = familyId;
+  document.querySelectorAll('.page').forEach(node => node.classList.add('hidden'));
+  document.getElementById('page-family-details').classList.remove('hidden');
+  document.querySelectorAll('.nav-item').forEach(node => node.classList.toggle('active', node.dataset.page === 'families'));
+  renderFamilyDetails();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderFamilyDetails() {
+  const host = document.getElementById('familyDetailsContent');
+  if (!host || !activeFamilyId) return;
+  const family = data.families.find(item => item.id === activeFamilyId);
+  if (!family) { activeFamilyId = null; navigate('families'); return; }
+  const totalProfit = family.members.reduce((sum, member) => sum + (profit(member) ?? 0), 0);
+  const unpaidCount = family.members.filter(member => !member.invoicePaid).length;
+  const discountTotal = family.members.reduce((sum, member) => sum + discountValue(member), 0);
+  const membersHtml = family.members.length ? family.members.map((member, index) => {
+    const sale = salePrice(member);
+    const gain = profit(member);
+    return `<article class="member-detail-card member-tone-${index % 4}">
+      <div class="member-detail-top">
+       <div class="member-device-icon"><svg><use href="#i-phone"/></svg></div>
+       <div class="member-detail-identity"><span>رقم العميل ${index + 1}</span><strong dir="ltr">${escapeHtml(member.number)}</strong></div>
+       <div class="member-actions">
+        <button class="member-action edit" type="button" title="تعديل الرقم" aria-label="تعديل الرقم ${escapeHtml(member.number)}" onclick="editMember('${family.id}','${member.id}')"><svg><use href="#i-edit"/></svg></button>
+        <button class="member-action delete" type="button" title="حذف الرقم" aria-label="حذف الرقم ${escapeHtml(member.number)}" onclick="requestDeleteMember('${family.id}','${member.id}')"><svg><use href="#i-trash"/></svg></button>
+       </div>
+      </div>
+      <div class="member-data-grid">
+       <div class="member-data-chip"><span>الباقة</span><strong>${escapeHtml(member.gigs)} جيجا</strong></div>
+       <div class="member-data-chip"><span>سعر الجملة</span><strong>${money(wholesale(member.gigs))}</strong></div>
+       <div class="member-data-chip"><span>سعر البيع</span><strong>${sale == null ? 'غير محدد' : money(sale)}</strong></div>
+       <div class="member-data-chip member-profit-chip"><span>صافي المكسب</span><strong>${gain == null ? '—' : money(gain)}</strong></div>
+      </div>
+      <div class="member-detail-footer">
+       <span class="status ${member.invoicePaid ? 'paid' : 'unpaid'}">${member.invoicePaid ? 'الفاتورة مدفوعة' : 'الفاتورة مستحقة'}</span>
+       <span class="status cycle-status">دورة يوم ${escapeHtml(member.cycleDay || '1')}</span>
+       ${discountValue(member) > 0 ? `<span class="status discount">خصم ${money(discountValue(member))}</span>` : '<span class="status no-discount">بدون خصم</span>'}
+      </div>
+    </article>`;
+  }).join('') : `<div class="details-empty"><div class="empty-glow"><svg><use href="#i-users"/></svg></div><strong>لسه مفيش خطوط في العيلة</strong><span>تقدر تضيف أرقام العملاء من تعديل العيلة.</span></div>`;
+  host.innerHTML = `
+   <div class="detail-page-head"><button class="detail-back" type="button" onclick="navigate('families')"><svg><use href="#i-arrow-left"/></svg> رجوع للعائلات</button><button class="detail-edit-family" type="button" onclick="editFamily('${family.id}')"><svg><use href="#i-edit"/></svg> تعديل بيانات العيلة</button></div>
+   <section class="detail-hero-card">
+    <div class="detail-hero-orb orb-a"></div><div class="detail-hero-orb orb-b"></div>
+    <div class="detail-hero-content"><span class="detail-kicker"><svg><use href="#i-sparkles"/></svg> رقمك الأساسي</span><h1 dir="ltr">${escapeHtml(family.personalNumber)}</h1><span class="detail-cycle ${family.personalCycleDay === '16' ? 'day-16' : 'day-1'}"><svg><use href="#i-calendar"/></svg> باقة يوم ${escapeHtml(family.personalCycleDay || '—')}</span></div>
+    <div class="detail-hero-icon"><svg><use href="#i-phone"/></svg></div>
+   </section>
+   <div class="detail-stats-grid">
+    <div class="detail-stat stat-lines"><span class="detail-stat-icon"><svg><use href="#i-users"/></svg></span><strong>${family.members.length}<small>/6</small></strong><span>خطوط العملاء</span></div>
+    <div class="detail-stat stat-profit"><span class="detail-stat-icon"><svg><use href="#i-chart"/></svg></span><strong>${money(totalProfit)}</strong><span>إجمالي المكسب</span></div>
+    <div class="detail-stat stat-unpaid"><span class="detail-stat-icon"><svg><use href="#i-file"/></svg></span><strong>${unpaidCount}</strong><span>فواتير مستحقة</span></div>
+   </div>
+   <div class="detail-section-heading"><div><span>YOUR LINES</span><h2>أرقام العملاء</h2></div><span class="detail-count-pill">${family.members.length} من 6</span></div>
+   <div class="detail-members-list">${membersHtml}</div>
+   <div class="detail-total-strip"><span><svg><use href="#i-discount"/></svg> إجمالي الخصومات</span><strong>${money(discountTotal)}</strong></div>
+   <button class="delete-family-button" type="button" onclick="requestDeleteFamily('${family.id}')"><svg><use href="#i-trash"/></svg><span>حذف العيلة بالكامل</span><small>يشمل حذف جميع أرقام العملاء التابعة لها</small></button>
+  `;
+}
+
+function showConfirmDialog({ title, message, confirmLabel = 'حذف نهائي', onConfirm }) {
+  pendingConfirmAction = onConfirm;
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMessage').textContent = message;
+  document.getElementById('confirmActionButton').textContent = confirmLabel;
+  document.getElementById('confirmBackdrop').classList.add('show');
+}
+function closeConfirmDialog() {
+  document.getElementById('confirmBackdrop').classList.remove('show');
+  pendingConfirmAction = null;
+}
+async function runConfirmAction() {
+  const action = pendingConfirmAction;
+  closeConfirmDialog();
+  if (typeof action === 'function') await action();
+}
+function requestDeleteMember(familyId, memberId) {
+  const family = data.families.find(item => item.id === familyId);
+  const member = family?.members.find(item => item.id === memberId);
+  if (!family || !member) return;
+  showConfirmDialog({
+    title: 'حذف رقم العميل؟',
+    message: `هل أنت متأكد من حذف الرقم ${member.number}؟ سيتم حذف هذا الرقم فقط من العيلة، ولن تتأثر باقي الأرقام.`,
+    confirmLabel: 'احذف الرقم',
+    onConfirm: async () => {
+      const target = data.families.find(item => item.id === familyId);
+      if (!target) return;
+      target.members = target.members.filter(item => item.id !== memberId);
+      await save();
+      renderFamilyDetails();
+      toast('تم حذف رقم العميل وتحديث الحسابات');
+    }
+  });
+}
+function requestDeleteFamily(familyId) {
+  const family = data.families.find(item => item.id === familyId);
+  if (!family) return;
+  showConfirmDialog({
+    title: 'حذف العيلة بالكامل؟',
+    message: `هل أنت متأكد من حذف العيلة المرتبطة بالرقم ${family.personalNumber} وجميع أرقام العملاء (${family.members.length} رقم)؟ لا يمكن التراجع بعد التأكيد.`,
+    confirmLabel: 'احذف العيلة بالكامل',
+    onConfirm: async () => {
+      data.families = data.families.filter(item => item.id !== familyId);
+      activeFamilyId = null;
+      await save();
+      navigate('families');
+      toast('تم حذف العيلة وجميع أرقامها');
+    }
+  });
+}
+
+function editMember(familyId, memberId) {
+  const family = data.families.find(item => item.id === familyId);
+  const member = family?.members.find(item => item.id === memberId);
+  if (!family || !member) return toast('الرقم غير موجود');
+  editingMemberContext = { familyId, memberId };
+  document.getElementById('editMemberNumber').value = member.number || '';
+  document.getElementById('editMemberGigs').value = member.gigs || '';
+  document.getElementById('editMemberCycle').value = member.cycleDay || '1';
+  document.getElementById('editMemberDiscountEnabled').value = member.discountEnabled ? 'yes' : 'no';
+  document.getElementById('editMemberDiscount').value = member.discount || '0';
+  document.getElementById('editMemberInvoice').value = member.invoicePaid ? 'yes' : 'no';
+  document.getElementById('editMemberSale').value = member.saleOverride || '';
+  toggleMemberEditDiscount();
+  updateMemberEditPreview();
+  document.getElementById('memberEditBackdrop').classList.add('show');
+}
+function closeMemberEdit() {
+  document.getElementById('memberEditBackdrop').classList.remove('show');
+  editingMemberContext = null;
+}
+function toggleMemberEditDiscount() {
+  const enabled = document.getElementById('editMemberDiscountEnabled').value === 'yes';
+  document.getElementById('editMemberDiscountWrap').classList.toggle('hidden', !enabled);
+}
+function updateMemberEditPreview() {
+  const gigs = num(document.getElementById('editMemberGigs').value);
+  const discount = document.getElementById('editMemberDiscountEnabled').value === 'yes' ? num(document.getElementById('editMemberDiscount').value) : 0;
+  const saleInput = document.getElementById('editMemberSale');
+  const known = Object.prototype.hasOwnProperty.call(SALE_PRICES, gigs);
+  document.getElementById('editMemberSaleWrap').classList.toggle('hidden', !gigs || known);
+  const sale = known ? SALE_PRICES[gigs] : (saleInput.value === '' ? null : num(saleInput.value));
+  document.getElementById('editPreviewWholesale').textContent = gigs ? money(wholesale(gigs)) : '—';
+  document.getElementById('editPreviewSale').textContent = sale == null ? '—' : money(sale);
+  document.getElementById('editPreviewProfit').textContent = !gigs || sale == null ? '—' : money(sale - discount - wholesale(gigs));
+}
+async function saveMemberEdit(event) {
+  event.preventDefault();
+  if (!editingMemberContext) return;
+  const { familyId, memberId } = editingMemberContext;
+  const family = data.families.find(item => item.id === familyId);
+  const member = family?.members.find(item => item.id === memberId);
+  if (!family || !member) return toast('الرقم غير موجود');
+  const number = document.getElementById('editMemberNumber').value.trim();
+  const gigs = document.getElementById('editMemberGigs').value.trim();
+  const discountEnabled = document.getElementById('editMemberDiscountEnabled').value === 'yes';
+  const saleInput = document.getElementById('editMemberSale').value.trim();
+  if (!number || !gigs || num(gigs) <= 0) return toast('اكتب رقم العميل وعدد الجيجا بشكل صحيح');
+  const known = Object.prototype.hasOwnProperty.call(SALE_PRICES, num(gigs));
+  if (!known && saleInput === '') return toast(`أدخل سعر البيع اليدوي لباقة ${gigs} جيجا`);
+  Object.assign(member, {
+    number, gigs, saleOverride: known ? '' : saleInput,
+    discountEnabled, discount: discountEnabled ? (document.getElementById('editMemberDiscount').value || '0') : '0',
+    invoicePaid: document.getElementById('editMemberInvoice').value === 'yes',
+    cycleDay: document.getElementById('editMemberCycle').value || '1'
+  });
+  closeMemberEdit();
+  await save();
+  renderFamilyDetails();
+  toast('تم تحديث بيانات الرقم وإعادة حساب المكسب');
+}
+
 function setFamilyFilters() {
   document.querySelectorAll('#familyFilters .filter').forEach(button => {
     button.addEventListener('click', () => {
@@ -284,7 +463,7 @@ function memberEntryMarkup(index, member={}) {
   const discountEnabled = Boolean(member.discountEnabled);
   const invoicePaid = Boolean(member.invoicePaid);
   const cycleDay = String(member.cycleDay || '1');
-  return `<div class="member-entry" data-member-entry>
+  return `<div class="member-entry" data-member-entry data-member-id="${escapeHtml(member.id || '')}">
     <div class="member-entry-head"><strong>رقم العميل ${index + 1}</strong>${index > 0 ? `<button class="remove-member" type="button" onclick="removeMemberRow(this)">حذف الرقم</button>` : ''}</div>
     <div class="member-fields">
       <div class="field"><label>رقم العميل</label><input data-field="number" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" value="${number}"></div>
@@ -378,7 +557,7 @@ function saveFamilyWizard(event) {
     const saleOverride = get('saleOverride').trim();
     if (!Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) && saleOverride === '') return toast(`أدخل سعر البيع اليدوي لباقة ${gigs} جيجا`);
     members.push({
-      id: uid(), number, gigs, saleOverride: Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) ? '' : saleOverride,
+      id: row.dataset.memberId || uid(), number, gigs, saleOverride: Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) ? '' : saleOverride,
       discountEnabled, discount: discountEnabled ? (get('discount') || '0') : '0',
       invoicePaid: get('invoicePaid') === 'yes', cycleDay: get('cycleDay') || '1'
     });
@@ -388,9 +567,11 @@ function saveFamilyWizard(event) {
   if (family) Object.assign(family,{name:personalNumber,personalNumber,personalCycleDay,members});
   else data.families.push({id:uid(),name:personalNumber,personalNumber,personalCycleDay,members});
   const wasEditing = Boolean(editingFamilyId);
+  const savedFamilyId = editingFamilyId || data.families[data.families.length - 1]?.id;
   closeFamilyWizard();
   save();
-  navigate('families');
+  if (wasEditing && savedFamilyId) openFamilyDetails(savedFamilyId);
+  else navigate('families');
   toast(wasEditing ? 'تم تحديث الرقم الأساسي والأرقام' : 'تم إضافة الرقم الأساسي والأرقام بنجاح');
 }
 function toast(message) {
@@ -434,6 +615,18 @@ window.setAuthUser = setAuthUser;
 window.navigate = navigate;
 window.openFamilyWizard = openFamilyWizard;
 window.editFamily = editFamily;
+window.openFamilyDetails = openFamilyDetails;
+window.renderFamilyDetails = renderFamilyDetails;
+window.requestDeleteMember = requestDeleteMember;
+window.requestDeleteFamily = requestDeleteFamily;
+window.editMember = editMember;
+window.closeMemberEdit = closeMemberEdit;
+window.toggleMemberEditDiscount = toggleMemberEditDiscount;
+window.updateMemberEditPreview = updateMemberEditPreview;
+window.saveMemberEdit = saveMemberEdit;
+window.closeConfirmDialog = closeConfirmDialog;
+window.runConfirmAction = runConfirmAction;
+
 window.closeFamilyWizard = closeFamilyWizard;
 window.addMemberRow = addMemberRow;
 window.removeMemberRow = removeMemberRow;
