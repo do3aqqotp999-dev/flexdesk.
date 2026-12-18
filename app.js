@@ -72,6 +72,7 @@ function showAuthScreen() {
 }
 function setAuthUser(user, showLogin = false) {
   currentUser = user || null;
+  window.flexDeskSessionActive = Boolean(currentUser);
   if (currentUser) {
     document.getElementById('splashScreen').classList.add('hidden');
     document.getElementById('authScreen').classList.add('hidden');

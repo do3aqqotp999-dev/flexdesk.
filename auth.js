@@ -1,6 +1,5 @@
 let auth = null;
 let mode = 'signin';
-let hasBeenSignedIn = false;
 const form = document.getElementById('authForm');
 const submit = document.getElementById('authSubmit');
 const errorBox = document.getElementById('authError');
@@ -57,8 +56,11 @@ form.addEventListener('submit', async event => {
   const password = passwordInput.value;
   submit.disabled = true; submit.textContent = 'جارٍ التحقق...';
   try {
-    if (mode === 'signup') await sdk.createUserWithEmailAndPassword(auth,email,password);
-    else await sdk.signInWithEmailAndPassword(auth,email,password);
+    const credential = mode === 'signup'
+      ? await sdk.createUserWithEmailAndPassword(auth,email,password)
+      : await sdk.signInWithEmailAndPassword(auth,email,password);
+    // Only enter the app after the user explicitly submits the login/sign-up form.
+    window.setAuthUser(credential.user || auth.currentUser);
   } catch (error) { setError(translateError(error)); }
   finally { submit.disabled = false; submit.textContent = mode === 'signup' ? 'إنشاء الحساب' : 'تسجيل الدخول'; }
 });
@@ -78,10 +80,9 @@ async function initializeFirebaseAuth() {
     sdk = authSdk;
     window.flexAuthSignOut = () => authSdk.signOut(auth);
     authSdk.onAuthStateChanged(auth,user => {
-      if (user) {
-        hasBeenSignedIn = true;
-        window.setAuthUser(user);
-      } else if (hasBeenSignedIn) {
+      // Do not auto-skip the welcome screen or login screen on page load.
+      // A persisted Firebase session is used only after the user explicitly signs in.
+      if (!user && window.flexDeskSessionActive) {
         window.setAuthUser(null,true);
       }
     });
