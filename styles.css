@@ -29,3 +29,5 @@
 .family-activity{border-radius:14px;background:linear-gradient(100deg,#f3f0ff,#fff5fb);padding:11px;border:1px solid #eee8fb}
 .family-activity .family-number-title{color:#282344;font-size:14px}
 @media(max-width:520px){.family-card-banner{gap:9px;padding:13px}.family-card-mark{width:39px;height:39px}.family-cycle-badge{font-size:9px;padding:7px 8px}.family-card-progress{padding-inline:13px}.family-card .member-list{padding-inline:12px}.family-card .family-footer{margin-inline:12px}.family-summary{gap:9px}}
+
+.settings-note[data-state="synced"]{color:#16805b;background:#eaf8f1;border:1px solid #cceedd;border-radius:12px;padding:10px 12px}.settings-note[data-state="loading"]{color:#3f65c8;background:#edf2ff;border:1px solid #d9e3ff;border-radius:12px;padding:10px 12px}.settings-note[data-state="error"]{color:#a35b18;background:#fff5e8;border:1px solid #f4dfc3;border-radius:12px;padding:10px 12px}

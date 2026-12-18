@@ -12,6 +12,7 @@ const passwordInput = document.getElementById('authPassword');
 const config = window.FIREBASE_CONFIG || {};
 const configured = Boolean(config.apiKey && !config.apiKey.includes('PASTE_') && config.projectId && !config.projectId.includes('PASTE_') && config.appId && !config.appId.includes('PASTE_'));
 let sdk = null;
+let firestore = null;
 
 function setError(message) { errorBox.textContent = message || ''; }
 function translateError(error) {
@@ -60,8 +61,11 @@ form.addEventListener('submit', async event => {
       ? await sdk.createUserWithEmailAndPassword(auth,email,password)
       : await sdk.signInWithEmailAndPassword(auth,email,password);
     // Only enter the app after the user explicitly submits the login/sign-up form.
-    window.setAuthUser(credential.user || auth.currentUser);
-  } catch (error) { setError(translateError(error)); }
+    await window.setAuthUser(credential.user || auth.currentUser);
+  } catch (error) {
+    console.error('Sign-in or account data initialization failed', error);
+    setError(error?.code ? translateError(error) : 'تم تسجيل الدخول، لكن تعذر تحميل بيانات الحساب. تأكد من إنشاء Firestore وتطبيق قواعد الحماية.');
+  }
   finally { submit.disabled = false; submit.textContent = mode === 'signup' ? 'إنشاء الحساب' : 'تسجيل الدخول'; }
 });
 
@@ -71,13 +75,32 @@ async function initializeFirebaseAuth() {
     return;
   }
   try {
-    const [appSdk, authSdk] = await Promise.all([
+    const [appSdk, authSdk, firestoreSdk] = await Promise.all([
       import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
-      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js')
+      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'),
+      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js')
     ]);
     const firebaseApp = appSdk.initializeApp(config);
     auth = authSdk.getAuth(firebaseApp);
     sdk = authSdk;
+    firestore = firestoreSdk.getFirestore(firebaseApp);
+    window.flexCloudStore = {
+      async read(uid) {
+        const ref = firestoreSdk.doc(firestore, 'users', uid, 'appData', 'main');
+        const snap = await firestoreSdk.getDoc(ref);
+        return { exists: snap.exists(), data: snap.exists() ? (snap.data().payload || null) : null };
+      },
+      async write(uid, payload) {
+        const ref = firestoreSdk.doc(firestore, 'users', uid, 'appData', 'main');
+        await firestoreSdk.setDoc(ref, { ownerUid: uid, payload, schemaVersion: 1, updatedAt: Date.now() });
+      },
+      watch(uid, onData, onError) {
+        const ref = firestoreSdk.doc(firestore, 'users', uid, 'appData', 'main');
+        return firestoreSdk.onSnapshot(ref, snap => {
+          if (snap.exists() && snap.data().payload) onData(snap.data().payload);
+        }, onError);
+      }
+    };
     window.flexAuthSignOut = () => authSdk.signOut(auth);
     authSdk.onAuthStateChanged(auth,user => {
       // Do not auto-skip the welcome screen or login screen on page load.

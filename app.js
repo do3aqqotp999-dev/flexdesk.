@@ -1,8 +1,12 @@
 'use strict';
 
 const STORAGE_KEY = 'flexdesk_data_v1';
+const LEGACY_OWNER_KEY = 'flexdesk_legacy_owner_uid_v1';
+let cloudUnsubscribe = null;
+let cloudWriteChain = Promise.resolve();
+let isApplyingCloudData = false;
 const SALE_PRICES = Object.freeze({ 15: 240, 20: 270, 30: 340, 35: 380, 40: 420, 50: 500, 60: 565 });
-let data = loadData();
+let data = { families: [] };
 let toastTimer = null;
 let editingFamilyId = null;
 let currentUser = null;
@@ -44,21 +48,116 @@ function normalizeData(raw) {
   }
   return { families: [] };
 }
-function loadData() {
+function userStorageKey(userId) { return `${STORAGE_KEY}_user_${userId}`; }
+function readStoredData(key) {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    const normalized = normalizeData(stored ? JSON.parse(stored) : null);
-    // Persist the migration once so old records keep working in the new family-only structure.
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
-    return normalized;
+    const stored = localStorage.getItem(key);
+    return stored ? normalizeData(JSON.parse(stored)) : null;
   } catch (error) {
-    console.error('Could not read saved FlexDesk data', error);
-    return { families: [] };
+    console.error(`Could not read FlexDesk data from ${key}`, error);
+    return null;
   }
 }
-function save() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); render(); }
-  catch (error) { toast('مساحة الحفظ ممتلئة. صدّر نسخة احتياطية أولًا.'); console.error(error); }
+function hasFamilyData(value) {
+  return Boolean(value && Array.isArray(value.families) && value.families.length);
+}
+function updateSyncStatus(message, state='idle') {
+  const element = document.getElementById('syncStatus');
+  if (!element) return;
+  element.textContent = message;
+  element.dataset.state = state;
+}
+async function initializeAccountData(user) {
+  if (!user?.uid) throw new Error('مفيش حساب نشط لتحميل البيانات.');
+  const uid = user.uid;
+  const accountKey = userStorageKey(uid);
+  const accountCache = readStoredData(accountKey);
+  updateSyncStatus('جارٍ تحميل بيانات حسابك من السحابة…', 'loading');
+
+  // Do not read the old shared localStorage key until the cloud confirms that
+  // this account has no data and the account owner explicitly approves migration.
+  const cloudRecord = await window.flexCloudStore.read(uid);
+  if (cloudRecord.exists && cloudRecord.data) {
+    data = normalizeData(cloudRecord.data);
+    localStorage.setItem(accountKey, JSON.stringify(data));
+    updateSyncStatus('بيانات حسابك متزامنة مع السحابة.', 'synced');
+  } else if (accountCache && hasFamilyData(accountCache)) {
+    data = accountCache;
+    await window.flexCloudStore.write(uid, data);
+    updateSyncStatus('تم رفع بيانات هذا الحساب المحفوظة على الجهاز.', 'synced');
+  } else {
+    const legacyOwner = localStorage.getItem(LEGACY_OWNER_KEY);
+    const legacyData = legacyOwner && legacyOwner !== uid ? null : readStoredData(STORAGE_KEY);
+    if (hasFamilyData(legacyData)) {
+      const approved = window.confirm(
+        `وجدنا ${legacyData.families.length} عيلة محفوظة من النسخة القديمة على هذا الجهاز.\n\nهل تريد نقلها إلى الحساب التالي؟\n${user.email || 'حسابك الحالي'}\n\nوافق فقط لو ده حسابك الأساسي القديم. البيانات القديمة ستظل محفوظة كنسخة احتياطية.`
+      );
+      data = approved ? legacyData : { families: [] };
+      await window.flexCloudStore.write(uid, data);
+      if (approved) {
+        localStorage.setItem(`${STORAGE_KEY}_legacy_backup_${uid}`, JSON.stringify(legacyData));
+        localStorage.setItem(LEGACY_OWNER_KEY, uid);
+        localStorage.removeItem(STORAGE_KEY);
+      }
+      localStorage.setItem(accountKey, JSON.stringify(data));
+      updateSyncStatus(approved ? 'تم نقل بياناتك القديمة إلى حسابك.' : 'تم إنشاء حسابك ببيانات جديدة وفارغة.', 'synced');
+      if (approved) toast('تم نقل بياناتك القديمة إلى حسابك بنجاح');
+    } else {
+      data = accountCache || { families: [] };
+      await window.flexCloudStore.write(uid, data);
+      localStorage.setItem(accountKey, JSON.stringify(data));
+      updateSyncStatus('الحساب جاهز والمزامنة السحابية مفعّلة.', 'synced');
+    }
+  }
+
+  if (cloudUnsubscribe) cloudUnsubscribe();
+  cloudUnsubscribe = window.flexCloudStore.watch(uid, remoteData => {
+    if (!currentUser || currentUser.uid !== uid || isApplyingCloudData) return;
+    const next = normalizeData(remoteData);
+    const nextJson = JSON.stringify(next);
+    if (nextJson !== JSON.stringify(data)) {
+      isApplyingCloudData = true;
+      data = next;
+      try { localStorage.setItem(accountKey, nextJson); } catch (error) { console.warn('Account cache could not be refreshed', error); }
+      render();
+      isApplyingCloudData = false;
+      updateSyncStatus('وصل تحديث جديد من جهاز آخر.', 'synced');
+    }
+  }, error => {
+    console.error('Firestore live sync error', error);
+    updateSyncStatus('المزامنة متوقفة مؤقتًا. راجع اتصال الإنترنت وقواعد Firestore.', 'error');
+  });
+}
+async function save() {
+  if (!currentUser?.uid) {
+    toast('سجّل الدخول أولًا لحفظ بيانات حسابك.');
+    return;
+  }
+  const uid = currentUser.uid;
+  const payload = JSON.stringify(data);
+  try {
+    localStorage.setItem(userStorageKey(uid), payload);
+  } catch (error) {
+    toast('مساحة الحفظ المحلية ممتلئة. صدّر نسخة احتياطية أولًا.');
+    console.error(error);
+    return;
+  }
+  render();
+  if (!window.flexCloudStore) {
+    updateSyncStatus('تم الحفظ على هذا الجهاز فقط؛ خدمة السحابة غير جاهزة.', 'error');
+    toast('البيانات محفوظة على الجهاز، لكن المزامنة السحابية غير جاهزة.');
+    return;
+  }
+  // Serialize writes to avoid older requests finishing after newer ones.
+  cloudWriteChain = cloudWriteChain.catch(() => {}).then(() => window.flexCloudStore.write(uid, JSON.parse(payload)));
+  try {
+    await cloudWriteChain;
+    if (currentUser?.uid === uid) updateSyncStatus('تم الحفظ والمزامنة مع حسابك.', 'synced');
+  } catch (error) {
+    console.error('Cloud save failed', error);
+    if (currentUser?.uid === uid) updateSyncStatus('اتحفظت نسخة على الجهاز، لكن المزامنة فشلت. اتصل بالإنترنت وراجع Firestore.', 'error');
+    toast('تم الحفظ على الجهاز، لكن لم نتمكن من المزامنة السحابية.');
+  }
 }
 function allMembers() { return data.families.flatMap(f => f.members.map(m => ({ ...m, familyName:f.name, familyId:f.id }))); }
 function showWelcomeScreen() {
@@ -70,18 +169,35 @@ function showAuthScreen() {
   document.getElementById('splashScreen').classList.add('hidden');
   document.getElementById('authScreen').classList.remove('hidden');
 }
-function setAuthUser(user, showLogin = false) {
+async function setAuthUser(user, showLogin = false) {
+  if (cloudUnsubscribe) { cloudUnsubscribe(); cloudUnsubscribe = null; }
   currentUser = user || null;
   window.flexDeskSessionActive = Boolean(currentUser);
   if (currentUser) {
     document.getElementById('splashScreen').classList.add('hidden');
     document.getElementById('authScreen').classList.add('hidden');
-    document.getElementById('appRoot').classList.remove('hidden');
+    document.getElementById('appRoot').classList.add('hidden');
     document.getElementById('userEmail').textContent = currentUser.email || '';
     document.getElementById('settingsUser').textContent = currentUser.email || '';
-    data = loadData();
-    render();
+    data = { families: [] };
+    try {
+      if (!window.flexCloudStore) throw new Error('Firestore SDK is not initialized');
+      await initializeAccountData(currentUser);
+      if (!currentUser || currentUser.uid !== user.uid) return;
+      document.getElementById('appRoot').classList.remove('hidden');
+      render();
+    } catch (error) {
+      console.error('Could not initialize account data', error);
+      const cached = readStoredData(userStorageKey(user.uid));
+      data = cached || { families: [] };
+      updateSyncStatus('تعذر الاتصال بقاعدة بيانات الحساب. البيانات المعروضة محلية فقط حتى تكتمل إعدادات Firestore.', 'error');
+      document.getElementById('appRoot').classList.remove('hidden');
+      render();
+      toast('تعذر تحميل بيانات السحابة. راجع إعداد Firestore وقواعد الحماية.');
+    }
   } else {
+    data = { families: [] };
+    updateSyncStatus('سجّل الدخول لمزامنة بيانات حسابك.', 'idle');
     document.getElementById('appRoot').classList.add('hidden');
     if (showLogin) {
       document.getElementById('splashScreen').classList.add('hidden');
@@ -294,9 +410,9 @@ function exportData() {
 function importData(event) {
   const file = event.target.files?.[0]; if (!file) return;
   const reader = new FileReader();
-  reader.onload = () => {
-    try { data = normalizeData(JSON.parse(reader.result)); save(); toast('تم استيراد البيانات بنجاح'); }
-    catch { toast('ملف النسخة الاحتياطية غير صالح'); }
+  reader.onload = async () => {
+    try { data = normalizeData(JSON.parse(reader.result)); await save(); toast('تم استيراد البيانات إلى حسابك الحالي'); }
+    catch (error) { console.error('Backup import failed', error); toast('ملف النسخة الاحتياطية غير صالح'); }
     event.target.value = '';
   };
   reader.readAsText(file);
