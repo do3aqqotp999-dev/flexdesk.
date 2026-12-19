@@ -8,7 +8,6 @@
 @media(max-width:800px){.hero-art{left:0;opacity:.7;transform:scale(.84)}.hero-copy{max-width:62%}.hero-discount{left:28%;bottom:13px}.package-grid{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:600px){body{padding-bottom:90px}.store-shell{padding:0 13px}.store-header{height:67px;gap:7px}.store-brand{min-width:auto}.brand-name{font-size:21px}.brand-wifi{font-size:22px}.store-nav{gap:0}.nav-link{font-size:9px;padding:8px 8px}.support-mini{font-size:9px;padding:8px 10px}.hero-store{margin:15px 0 13px;min-height:300px;padding:23px 20px;border-radius:24px}.hero-copy{max-width:75%}.hero-copy h1{font-size:31px}.hero-copy p{font-size:10px}.hero-art{left:-70px;top:40px;transform:scale(.64);opacity:.48}.hero-discount{left:15px;bottom:12px;padding:7px 10px}.hero-discount b{font-size:22px}.hero-discount span{font-size:8px}.trust-row{gap:6px;margin-bottom:25px}.trust-row>div{grid-template-columns:1fr;justify-items:center;text-align:center;padding:9px 4px;gap:4px}.trust-icon{grid-row:auto;width:30px;height:30px;font-size:17px}.trust-row b{font-size:9px}.trust-row small{font-size:7px}.section-block{margin:26px 0}.section-heading h2{font-size:20px}.package-grid{grid-template-columns:repeat(2,1fr);gap:8px}.package-card{padding:14px 8px;border-radius:16px}.package-card strong{font-size:22px}.package-price{font-size:13px;padding:5px 12px}.welcome-offer-strip{gap:9px;padding:11px;border-radius:15px}.welcome-offer-strip strong{font-size:10px}.welcome-offer-strip span{font-size:7px}.gift-icon{width:37px;height:37px;font-size:20px}.offer-value{font-size:17px}.benefit-grid{gap:6px}.benefit-grid article{padding:10px;gap:3px}.benefit-grid article span{font-size:20px}.benefit-grid b{font-size:9px}.benefit-grid small{font-size:7px}.page-hero{padding:19px;border-radius:18px;margin:15px 0}.page-hero h1{font-size:24px}.trophy,.track-icon{font-size:42px}.reward-card{grid-template-columns:65px 1fr;padding:14px;gap:10px;border-radius:17px}.reward-art{width:60px;height:60px;font-size:28px}.reward-art b{font-size:12px}.reward-card h2{font-size:13px}.reward-card p{font-size:8px}.reward-card small{font-size:7px}.reward-tag{font-size:7px}.reward-lookup form{flex-direction:column}.lookup-card{grid-template-columns:1fr}.track-input-row{flex-direction:column}.whatsapp-float{left:10px;bottom:10px;gap:6px;padding:6px 10px 6px 6px}.whatsapp-float>b{width:29px;height:29px;font-size:18px}.whatsapp-float span{font-size:8px}.checkout-backdrop{padding:0;align-items:flex-end}.checkout-modal{width:100%;max-height:96svh;border-radius:23px 23px 0 0;padding:17px 14px calc(16px + env(safe-area-inset-bottom))}.checkout-head h2{font-size:17px}.form-grid{grid-template-columns:1fr}.selected-plan strong{font-size:18px}.checkout-total{grid-template-columns:1fr 1fr}.total-due{grid-column:1/-1;padding-top:8px;border-top:1px solid #49335f}.store-footer{padding-bottom:20px;gap:7px}.store-footer small{flex-basis:100%}}
 @media(max-width:370px){.nav-link{padding:7px 5px;font-size:8px}.brand-name{font-size:18px}.support-mini{padding:7px 8px}.hero-copy{max-width:82%}.hero-copy h1{font-size:27px}.package-card strong{font-size:19px}}
-*** End Patch
 
 .toast-store.show{display:block;animation:storeToastIn .18s ease}@keyframes storeToastIn{from{opacity:0;transform:translate(50%,10px)}to{opacity:1;transform:translate(50%,0)}}
 
@@ -22,3 +21,101 @@
 .reward-lookup form #rewardPhone{direction:ltr;text-align:left}
 .reward-lookup form #rewardCode{direction:ltr;text-align:left}
 @media(max-width:600px){.hero-art img{opacity:.86}.reward-lookup form{grid-template-columns:1fr}.reward-code-field{font-size:9px}}
+
+/* Flexi Net Store v26: mobile form usability, no focus zoom, and clearer controls */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.checkout-modal {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.checkout-modal input:not([type="radio"]):not([type="checkbox"]):not([type="file"]),
+.reward-lookup input,
+.reward-code-field input,
+.track-form input {
+  min-height: 48px;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.checkout-modal input:focus,
+.reward-lookup input:focus,
+.reward-code-field input:focus,
+.track-form input:focus {
+  border-color: #d37cff;
+  outline: 2px solid #af54ef;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 4px #af54ef24;
+}
+
+.nav-link,
+.support-mini,
+.btn,
+.close-button,
+.copy-transfer,
+.order-code-box button,
+.package-card {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid #8bdcff;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  /* iOS Safari zooms the page when a focused text field is smaller than 16px. */
+  input:not([type="radio"]):not([type="checkbox"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .checkout-modal input:not([type="radio"]):not([type="checkbox"]):not([type="file"]),
+  .reward-lookup input,
+  .reward-code-field input,
+  .track-form input {
+    min-height: 48px;
+    padding-top: 11px;
+    padding-bottom: 11px;
+    font-size: 16px !important;
+  }
+
+  .checkout-modal label,
+  .reward-code-field,
+  .track-form label {
+    font-size: 12px;
+  }
+
+  .checkout-modal .first-order-note,
+  .payment-disclaimer,
+  .checkout-error {
+    font-size: 11px;
+    line-height: 1.8;
+  }
+
+  .nav-link,
+  .support-mini {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .package-card {
+    min-height: 142px;
+  }
+
+  .checkout-modal {
+    max-height: 94svh;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+}
+
