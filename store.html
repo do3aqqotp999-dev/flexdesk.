@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./store.css?v=25">
   <script src="./firebase-config.js?v=17"></script>
-  <script defer src="./store.js?v=25"></script>
+  <script defer src="./store.js?v=27"></script>
 </head>
 <body>
   <div class="store-shell">
@@ -32,12 +32,12 @@
           <div class="hero-copy">
             <span class="eyebrow"><i></i> FLEXI NET STORE</span>
             <h1>اشحن جيجاتك الآن<br><em>بسهولة وأمان</em></h1>
-            <p>اختار باقتك، ابعت إثبات التحويل، وتابع طلبك خطوة بخطوة.</p>
+            <p>اختار باقتك، ابعت إثبات التحويل على واتساب، وتابع طلبك خطوة بخطوة.</p>
             <div class="hero-points"><span>دفع يدوي آمن</span><span>إثبات تحويل</span><span>متابعة الطلب</span></div>
             <button class="btn btn-glow" onclick="document.getElementById('packages').scrollIntoView({behavior:'smooth'})">اختار باقتك <b>←</b></button>
           </div>
           <div class="hero-art" aria-hidden="true"><img src="./store-hero.webp" alt="" fetchpriority="high"></div>
-          <div class="hero-discount"><b>25</b><span>جنيه خصم<br>لأول طلب</span><small>للعميل الجديد</small></div>
+          <div class="hero-discount"><b>10</b><span>جنيه خصم<br>على كل شحنة</span><small>لكل عملية شحن مدفوعة</small></div>
         </div>
 
         <div class="trust-row">
@@ -53,15 +53,15 @@
 
         <section class="welcome-offer-strip">
           <div class="gift-icon">✦</div>
-          <div><small>هدية أول مرة</small><strong>خصم 25 جنيه على أول باقة</strong><span>مرة واحدة لكل رقم موبايل، وبعد التحقق من سجل الطلبات.</span></div>
-          <b class="offer-value">-25 ج</b>
+          <div><small>خصم على كل شحنة</small><strong>خصم 10 جنيه على كل عملية شحن</strong><span>يُطبق تلقائيًا على كل طلب مدفوع.</span></div>
+          <b class="offer-value">-10 ج</b>
         </section>
 
         <section class="section-block benefits-block">
           <div class="section-heading"><div><span class="eyebrow">ليه Flexi Net؟</span><h2>تجربة طلب مريحة</h2></div></div>
           <div class="benefit-grid">
             <article><span>⌁</span><b>اختيار سريع</b><small>حدد الجيجا والسعر في ثواني.</small></article>
-            <article><span>▧</span><b>إيصال التحويل</b><small>ارفع صورة التحويل مع الطلب.</small></article>
+            <article><span>▧</span><b>إيصال التحويل</b><small>أرفق صورة التحويل في محادثة واتساب بعد إرسال الطلب.</small></article>
             <article><span>✓</span><b>مراجعة بشرية</b><small>يتم التأكد من وصول المبلغ قبل التنفيذ.</small></article>
           </div>
         </section>
@@ -70,7 +70,7 @@
       <section class="store-view hidden" id="view-rewards">
         <div class="page-hero rewards-hero"><span class="trophy">🏆</span><div><span class="eyebrow">FLEXI NET REWARDS</span><h1>كل ما تشحن أكتر<br><em>تكسب أكتر</em></h1><p>مكافآت للعميل الجديد والعملاء المستمرين.</p></div></div>
         <div class="reward-cards">
-          <article class="reward-card welcome-reward"><span class="reward-tag">للعملاء الجدد</span><div class="reward-art">🎁<b>-25</b></div><div><h2>خصم 25 جنيه</h2><p>على أول باقة تشتريها من Flexi Net Store.</p><small>مرة واحدة لكل رقم موبايل، ويُراجع عند اعتماد الطلب.</small></div></article>
+          <article class="reward-card welcome-reward"><span class="reward-tag">خصم مستمر</span><div class="reward-art">🎁<b>-10</b></div><div><h2>خصم 10 جنيه</h2><p>على كل عملية شحن من Flexi Net Store.</p><small>يُطبق تلقائيًا على كل طلب مدفوع.</small></div></article>
           <article class="reward-card"><span class="reward-tag gold">عرض الباقات</span><div class="reward-art">🎁<b>5 + 1</b></div><div><h2>اشتري 5 باقات وخد السادسة مجانًا</h2><p>كل خمس باقات مدفوعة ومكتملة تمنحك باقة مجانية بحجم آخر باقة مدفوعة.</p></div></article>
           <article class="reward-card"><span class="reward-tag cyan">عرض الاستمرار</span><div class="reward-art">🗓️<b>5 → 6</b></div><div><h2>جدّد 5 شهور متتالية</h2><p>عند إتمام طلب اشتراك شهري مدفوع في كل شهر لمدة خمسة شهور متتالية، تستحق باقة الشهر السادس مجانًا.</p></div></article>
         </div>
@@ -99,7 +99,7 @@
       <div class="selected-plan" id="selectedPlan"></div>
       <form id="checkoutForm" onsubmit="submitStoreOrder(event)">
         <div class="form-grid"><label>الاسم الكامل<input id="customerName" autocomplete="name" maxlength="80" placeholder="اكتب اسمك" required></label><label>رقم الموبايل المراد شحنه<input id="customerPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="11" placeholder="01xxxxxxxxx" required></label></div>
-        <div class="first-order-note" id="firstOrderNote">🎁 خصم ترحيبي 25 جنيه على أول طلب مؤهل.</div>
+        <div class="first-order-note" id="firstOrderNote">خصم 10 جنيه يُطبق تلقائيًا على كل عملية شحن مدفوعة.</div>
         <label class="reward-code-field">كود آخر طلب مكتمل للتحقق من مكافآتك (اختياري)<input id="rewardSourceCode" type="text" inputmode="text" maxlength="12" placeholder="اكتب كود طلب سابق من 12 رمزًا"><small>استخدم نفس رقم الموبايل المسجل في الطلب السابق.</small></label>
         <div class="monthly-option"><label><input type="checkbox" id="monthlySubscription"> <span>ده تجديد اشتراك شهري، وعايز أشارك في عرض 5 شهور متتالية.</span></label></div>
         <div class="payment-heading">اختار طريقة الدفع</div>
@@ -108,7 +108,7 @@
           <label class="payment-option"><input type="radio" name="paymentMethod" value="vodafone_cash"><span class="pay-logo vodafone-logo">V</span><b>Vodafone Cash</b><small>فودافون كاش</small></label>
         </div>
         <div class="transfer-panel" id="transferPanel"></div>
-        <label class="receipt-upload" id="receiptUploadLabel"><span class="upload-symbol">⇧</span><b>ارفع صورة إيصال التحويل</b><small>PNG أو JPG أو WEBP أو PDF — بحد أقصى 5 ميجابايت</small><input id="receiptFile" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" required><span class="file-name" id="receiptFileName">لم يتم اختيار ملف</span></label>
+        <div class="first-order-note" id="whatsappReceiptNote">بعد إرسال الطلب، افتح واتساب واضغط إرفاق لإرسال صورة إيصال التحويل يدويًا.</div>
         <label class="free-redeem-toggle hidden" id="freeRedeemWrap"><input type="checkbox" id="redeemFreePackage"><span id="freeRedeemText">لديك باقة مجانية متاحة</span></label>
         <div class="checkout-total"><div><small>السعر الأصلي</small><b id="originalPrice">—</b></div><div><small>الخصم</small><b id="discountAmount">—</b></div><div class="total-due"><small>المطلوب تحويله</small><strong id="amountDue">—</strong></div></div>
         <p class="payment-disclaimer">إرسال الإيصال لا يعني تأكيد الدفع. سنراجع وصول المبلغ إلى حسابنا أولًا ثم نحدّث حالة الطلب.</p>
@@ -118,7 +118,7 @@
     </section>
   </div>
 
-  <div class="success-backdrop hidden" id="successBackdrop"><section class="success-card"><div class="success-check">✓</div><span class="eyebrow">ORDER RECEIVED</span><h2>طلبك وصل بنجاح</h2><p>احتفظ بكود الطلب، وتابع حالته من صفحة «طلباتي».</p><div class="order-code-box"><small>كود الطلب</small><strong id="successOrderCode">—</strong><button type="button" onclick="copyOrderCode()">نسخ</button></div><div class="success-actions"><button class="btn btn-glow" onclick="goTrackOrder()">تابع الطلب</button><button class="btn btn-secondary" onclick="closeSuccess()">العودة للمتجر</button></div></section></div>
+  <div class="success-backdrop hidden" id="successBackdrop"><section class="success-card"><div class="success-check">✓</div><span class="eyebrow">ORDER RECEIVED</span><h2>طلبك اتسجل بنجاح</h2><p>اضغط الزر لفتح واتساب، ثم أرفق صورة إيصال التحويل داخل المحادثة. احتفظ بكود الطلب للمتابعة.</p><div class="order-code-box"><small>كود الطلب</small><strong id="successOrderCode">—</strong><button type="button" onclick="copyOrderCode()">نسخ</button></div><div class="success-actions"><button class="btn btn-glow" type="button" onclick="sendReceiptWhatsApp()">إرسال الإيصال عبر واتساب</button><button class="btn btn-secondary" type="button" onclick="goTrackOrder()">تابع الطلب</button><button class="btn btn-secondary" type="button" onclick="closeSuccess()">العودة للمتجر</button></div></section></div>
 
   <div class="toast-store" id="storeToast" role="status"></div>
 </body>

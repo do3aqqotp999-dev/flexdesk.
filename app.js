@@ -1037,10 +1037,16 @@ function renderStoreOrders() {
   host.innerHTML = shown.map(order => {
     const method = order.paymentMethod === 'instapay' ? 'InstaPay' : order.paymentMethod === 'vodafone_cash' ? 'Vodafone Cash' : 'مكافأة مجانية';
     const date = formatAdminDate(order.createdAt);
-    const discountText = Number(order.welcomeDiscount || 0) > 0 ? `<span class="store-order-discount">خصم ترحيبي ${money(order.welcomeDiscount)} — راجع أنه أول طلب مكتمل لهذا الرقم</span>` : '';
+    const isLegacyWelcomeOrder = order.orderDiscount == null && Number(order.welcomeDiscount || 0) > 0;
+    const shownOrderDiscount = Number(order.orderDiscount ?? order.welcomeDiscount ?? 0);
+    const discountText = shownOrderDiscount > 0
+      ? `<span class="store-order-discount">${isLegacyWelcomeOrder ? `خصم ترحيبي قديم ${money(shownOrderDiscount)} — راجع أهلية الطلب القديم` : `خصم الشحن ${money(shownOrderDiscount)} على هذه العملية`}</span>`
+      : '';
     const freeText = order.isFreeRedemption ? '<span class="store-order-discount">طلب استخدام مكافأة مجانية — تحقق من رصيد المكافآت</span>' : '';
     const monthlyText = order.monthlySubscription ? '<span class="store-order-monthly">طلب اشتراك شهري — يدخل في عرض 5 شهور متتالية بعد اكتمال الدفع والتنفيذ</span>' : '';
-    const receiptButton = order.receiptPath ? `<button class="btn btn-soft" type="button" onclick="viewStoreReceipt('${escapeHtml(order.id)}')">عرض الإيصال</button>` : '<span class="muted">لا يوجد إيصال مطلوب</span>';
+    const receiptButton = order.receiptPath
+      ? '<span class="muted">إيصال قديم محفوظ على Storage</span>'
+      : '<span class="muted">الإيصال يُرسل يدويًا عبر واتساب</span>';
     let actions = '';
     if (order.status === 'pending_review' && !order.isFreeRedemption) actions = `<button class="btn btn-primary" type="button" onclick="verifyStorePayment('${escapeHtml(order.id)}')">تأكيد وصول المبلغ</button><button class="btn btn-danger" type="button" onclick="rejectStoreOrder('${escapeHtml(order.id)}')">رفض الطلب</button>`;
     else if (order.status === 'pending_review' && order.isFreeRedemption) actions = `<button class="btn btn-primary" type="button" onclick="completeStoreOrder('${escapeHtml(order.id)}')">اعتماد وتنفيذ المكافأة</button><button class="btn btn-danger" type="button" onclick="rejectStoreOrder('${escapeHtml(order.id)}')">رفض الطلب</button>`;
@@ -1049,17 +1055,6 @@ function renderStoreOrders() {
   }).join('');
 }
 
-async function viewStoreReceipt(orderId) {
-  const order = storeOrdersCache.find(item => item.id === orderId);
-  if (!order?.receiptPath) return toast('لا يوجد إيصال مرفوع لهذا الطلب.');
-  try {
-    const url = await window.flexStoreAdmin.getReceiptUrl(order.receiptPath);
-    window.open(url, '_blank', 'noopener');
-  } catch (error) {
-    console.error('Receipt open failed', error);
-    toast('تعذر فتح الإيصال. تأكد من نشر قواعد Firebase Storage.');
-  }
-}
 
 async function verifyStorePayment(orderId) {
   if (!window.flexStoreAdmin) return;
@@ -1266,7 +1261,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 window.openStoreOrders = openStoreOrders;
 window.setStoreOrderFilter = setStoreOrderFilter;
 window.enableStoreOrderNotifications = enableStoreOrderNotifications;
-window.viewStoreReceipt = viewStoreReceipt;
 window.verifyStorePayment = verifyStorePayment;
 window.completeStoreOrder = completeStoreOrder;
 window.rejectStoreOrder = rejectStoreOrder;

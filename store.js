@@ -6,19 +6,21 @@ const STORE_PACKAGES = [
   { gb: 60, price: 565 }, { gb: 70, price: 640 }, { gb: 80, price: 725 },
   { gb: 90, price: 810 }, { gb: 100, price: 900 }
 ];
+const PER_ORDER_DISCOUNT = 10;
+
 const STORE_PAYMENTS = {
   instapay: { label: 'InstaPay', account: 'ahmed117118117@instapay', link: 'https://ipn.eg/S/ahmed117118117/instapay/8c0yeB' },
   vodafone_cash: { label: 'Vodafone Cash', account: '01500288887', link: '' }
 };
 const WHATSAPP_URL = 'https://wa.me/201559522024';
 let storeDb = null;
-let storeStorage = null;
 let storeFs = null;
 let selectedPackage = null;
 let baseSelectedPackage = null;
 let customerStatus = null;
 let customerPhoneHash = '';
 let lastOrderCode = '';
+let lastWhatsAppOrderUrl = '';
 let currentTransferMethod = 'instapay';
 let rewardLookupHash = '';
 
@@ -138,8 +140,6 @@ function openCheckout(gb) {
   $('customerName').value = '';
   $('customerPhone').value = '';
   $('rewardSourceCode').value = ''; // Never prefill a prior customer's reward code on a shared device.
-  $('receiptFile').value = '';
-  $('receiptFileName').textContent = 'لم يتم اختيار ملف';
   $('monthlySubscription').checked = false;
   $('redeemFreePackage').checked = false;
   currentTransferMethod = 'instapay';
@@ -164,22 +164,19 @@ function renderCheckoutTotals() {
   if (!selectedPackage) return;
   const rewardCodeVerified = customerStatus?.verifiedForSession === true;
   const redeemed = Boolean($('redeemFreePackage')?.checked && rewardCodeVerified && Number(customerStatus?.freePackagesAvailable || 0) > 0);
-  const welcomeEligible = !redeemed && customerStatus != null && customerStatus.lookupFailed !== true
-    && customerStatus.welcomeDiscountUsed !== true && customerStatus.firstPaidOrderCompleted !== true;
-  const discount = welcomeEligible ? 25 : 0;
+  // Every paid top-up gets the same fixed discount; free reward redemptions are already free.
+  const discount = redeemed ? 0 : Math.min(PER_ORDER_DISCOUNT, Number(selectedPackage.price) || 0);
   const due = redeemed ? 0 : Math.max(0, selectedPackage.price - discount);
   $('originalPrice').textContent = moneyText(selectedPackage.price);
   $('discountAmount').textContent = redeemed ? 'مكافأة مجانية' : discount ? `-${moneyText(discount)}` : '0 جنيه';
   $('amountDue').textContent = moneyText(due);
-  $('firstOrderNote').textContent = welcomeEligible
-    ? '🎁 خصم 25 جنيه متاح مبدئيًا لأول طلب لهذا الرقم، وسيتم التحقق منه قبل اعتماد الطلب.'
-    : redeemed ? '🎁 سيتم استخدام مكافأة مجانية من رصيدك بعد مراجعتها.'
-    : customerStatus?.lookupFailed ? 'تعذر التحقق من الكود أو الرقم. راجع البيانات؛ وسيُراجع الخصم قبل اعتماد الطلب.'
-    : customerStatus == null ? 'اكتب رقم الموبايل للتحقق من خصم أول طلب.'
-    : (customerStatus.welcomeDiscountUsed || customerStatus.firstPaidOrderCompleted) ? 'تم استخدام فرصة أول طلب لهذا الرقم سابقًا.'
-    : 'يمكنك متابعة الطلب وإعادة التحقق من العرض.';
-  $('receiptFile').required = due > 0;
-  $('receiptUploadLabel').classList.toggle('hidden', due === 0);
+  $('firstOrderNote').textContent = redeemed
+    ? '🎁 سيتم استخدام مكافأة مجانية من رصيدك بعد مراجعتها.'
+    : 'خصم ثابت 10 جنيه بيتطبق تلقائيًا على كل عملية شحن مدفوعة.';
+  const receiptNote = $('whatsappReceiptNote');
+  if (receiptNote) receiptNote.textContent = redeemed
+    ? 'هذه باقة مجانية؛ لا يلزم تحويل أو إرسال إيصال.'
+    : 'بعد إرسال الطلب، افتح واتساب واضغط إرفاق لإرسال صورة إيصال التحويل يدويًا.';
   const freeWrap = $('freeRedeemWrap');
   const freeCount = Number(customerStatus?.freePackagesAvailable || 0);
   const canRedeem = rewardCodeVerified && freeCount > 0 && validOrderCode($('rewardSourceCode')?.value);
@@ -238,18 +235,13 @@ async function copyTransferAccount(value) {
   catch { showStoreToast('تعذر النسخ التلقائي؛ انسخ الرقم يدويًا.'); }
 }
 
-function getFileExtension(file) {
-  const match = String(file?.name || '').toLowerCase().match(/\.([a-z0-9]{2,5})$/);
-  if (match) return match[1];
-  return ({ 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'application/pdf':'pdf' }[file?.type] || 'bin');
-}
 
 async function submitStoreOrder(event) {
   event.preventDefault();
   const button = $('submitOrderButton');
   const error = $('checkoutError');
   error.textContent = '';
-  if (!storeDb || !storeFs || !storeStorage) return error.textContent = 'خدمة الطلبات غير جاهزة. جرّب تحديث الصفحة أو تواصل معنا على واتساب.';
+  if (!storeDb || !storeFs) return error.textContent = 'خدمة الطلبات غير جاهزة. حدّث الصفحة أو تواصل مع الدعم.';
   if (!selectedPackage) return error.textContent = 'اختار الباقة أولًا.';
   const customerName = $('customerName').value.trim();
   const customerPhone = normalizePhone($('customerPhone').value);
@@ -275,42 +267,31 @@ async function submitStoreOrder(event) {
     const allowedGb = Number(customerStatus?.lastCompletedPackageGb || selectedPackage.gb);
     if (selectedPackage.gb !== allowedGb) return error.textContent = `المكافأة المجانية تكون بحجم آخر باقة مدفوعة (${allowedGb} جيجا).`;
   }
-  const welcomeDiscount = !freeRedemption && customerStatus != null && customerStatus.lookupFailed !== true
-    && customerStatus.welcomeDiscountUsed !== true && customerStatus.firstPaidOrderCompleted !== true ? 25 : 0;
-  const totalDue = freeRedemption ? 0 : Math.max(0, selectedPackage.price - welcomeDiscount);
+  const orderDiscount = freeRedemption ? 0 : Math.min(PER_ORDER_DISCOUNT, Number(selectedPackage.price) || 0);
+  const totalDue = freeRedemption ? 0 : Math.max(0, selectedPackage.price - orderDiscount);
   const method = document.querySelector('input[name="paymentMethod"]:checked')?.value || 'instapay';
-  const receiptFile = $('receiptFile').files?.[0] || null;
-  if (totalDue > 0 && !receiptFile) return error.textContent = 'ارفع صورة إيصال التحويل قبل إرسال الطلب.';
-  if (receiptFile && (receiptFile.size > 5 * 1024 * 1024 || !['image/jpeg','image/png','image/webp','application/pdf'].includes(receiptFile.type))) return error.textContent = 'ملف الإيصال لازم يكون صورة أو PDF وبحجم لا يزيد عن 5 ميجابايت.';
 
   button.disabled = true;
   button.textContent = 'جارٍ إرسال الطلب…';
-  let uploadedPath = '';
   try {
-    const phoneHash = await hashPhone(customerPhone);
     const orderCode = generateOrderCode();
     const orderRef = storeFs.doc(storeDb, 'storeOrders', orderCode);
-    if (receiptFile) {
-      const extension = getFileExtension(receiptFile);
-      const filePath = `payment-receipts/${orderRef.id}/${Date.now()}-${Math.random().toString(36).slice(2,9)}.${extension}`;
-      const fileRef = storeFs.ref(storeStorage, filePath);
-      await storeFs.uploadBytes(fileRef, receiptFile, { contentType: receiptFile.type, customMetadata: { orderCode } });
-      uploadedPath = filePath;
-    }
     const publicStatusRef = storeFs.doc(storeDb, 'storeOrderPublicStatus', orderCode);
     const data = {
       orderCode,
       customerName,
       customerPhone,
-      phoneHash,
       rewardSourceCode: freeRedemption ? rewardSourceCode : '',
       packageGb: selectedPackage.gb,
       packagePrice: selectedPackage.price,
-      welcomeDiscount,
+      orderDiscount,
+      discountType: freeRedemption ? 'free_reward' : 'per_order',
+      // Keep the legacy field at zero so older order records remain distinguishable.
+      welcomeDiscount: 0,
       totalDue,
       paymentMethod: freeRedemption ? 'reward' : method,
       paymentStatus: freeRedemption ? 'not_required' : 'pending_verification',
-      receiptPath: uploadedPath,
+      receiptPath: '',
       isFreeRedemption: freeRedemption,
       monthlySubscription: !freeRedemption && $('monthlySubscription').checked,
       status: 'pending_review',
@@ -327,33 +308,31 @@ async function submitStoreOrder(event) {
       phoneLast4: customerPhone.slice(-4),
       createdAt: storeFs.serverTimestamp()
     });
-    if (welcomeDiscount > 0) {
-      const claimRef = storeFs.doc(storeDb, 'storeWelcomeClaims', phoneHash);
-      batch.set(claimRef, {
-        phoneHash,
-        orderCode,
-        status: 'reserved',
-        createdAt: storeFs.serverTimestamp()
-      });
-    }
     await batch.commit();
     lastOrderCode = orderCode;
     $('successOrderCode').textContent = orderCode;
+    const whatsappText = [
+      'مرحبًا، أرسلت طلبًا جديدًا من Flexi Net Store.',
+      `كود الطلب: ${orderCode}`,
+      `الاسم: ${customerName}`,
+      `رقم الشحن: ${customerPhone}`,
+      `الباقة: ${selectedPackage.gb} جيجا`,
+      `السعر الأصلي: ${moneyText(selectedPackage.price)}`,
+      `الخصم: ${freeRedemption ? 'باقة مجانية' : moneyText(orderDiscount)}`,
+      `المطلوب: ${moneyText(totalDue)}`,
+      `طريقة الدفع: ${freeRedemption ? 'مكافأة مجانية' : (STORE_PAYMENTS[method]?.label || method)}`,
+      freeRedemption ? 'هذا طلب مكافأة مجانية ولا يحتاج إيصال تحويل.' : 'سأرفق صورة إيصال التحويل في هذه المحادثة.'
+    ].join('\n');
+    lastWhatsAppOrderUrl = `${WHATSAPP_URL}?text=${encodeURIComponent(whatsappText)}`;
     try { localStorage.setItem('flexiNetLastRewardOrderCode', orderCode); } catch {}
     closeCheckout();
     $('successBackdrop').classList.remove('hidden');
     $('trackCode').value = orderCode;
   } catch (submitError) {
     console.error('Flexi Net Store order submission failed', submitError);
-    if (uploadedPath && storeFs?.deleteObject && storeStorage) {
-      try { await storeFs.deleteObject(storeFs.ref(storeStorage, uploadedPath)); }
-      catch (cleanupError) { console.warn('Could not clean up an unlinked payment receipt', cleanupError); }
-    }
     error.textContent = submitError?.code === 'permission-denied'
-      ? (welcomeDiscount > 0
-          ? 'خصم أول طلب غير متاح لهذا الرقم أو يوجد طلب أول قيد المراجعة بالفعل. امسح كود المكافأة وجرب بدون الخصم، أو تواصل مع الدعم.'
-          : 'قواعد Firebase لم تسمح بالطلب. راجع نشر قواعد Firestore وStorage المرفقة.')
-      : 'تعذر إرسال الطلب الآن. تأكد من الإنترنت وحاول مرة أخرى؛ ولو تم رفع الإيصال ولم يظهر الطلب، تواصل معنا على واتساب.';
+      ? 'قواعد Firestore لم تسمح بإنشاء الطلب. راجع قواعد المتجر قبل المحاولة مرة أخرى.'
+      : 'تعذر إرسال الطلب الآن. تأكد من الإنترنت وحاول مرة أخرى.';
   } finally {
     button.disabled = false;
     button.innerHTML = 'إرسال الطلب <span>←</span>';
@@ -394,11 +373,16 @@ async function lookupRewards(event) {
   if (!validOrderCode(code)) return host.textContent = 'اكتب كود طلب صحيحًا مكوّنًا من 12 رمزًا.';
   try {
     const status = await loadRewardsForPhone(phone, code);
-    host.innerHTML = `<div class="lookup-card"><div class="lookup-stat"><small>الباقات للهدية التالية</small><b>${Number(status.paidPackagesTowardFree || 0)}/5</b></div><div class="lookup-stat"><small>شهور متتالية</small><b>${Number(status.monthlyStreak || 0)}/5</b></div><div class="lookup-stat"><small>باقات مجانية متاحة</small><b>${Number(status.freePackagesAvailable || 0)}</b></div></div>${status.welcomeDiscountUsed || status.firstPaidOrderCompleted ? '<p class="muted">تم استخدام فرصة خصم العميل الجديد لهذا الرقم.</p>' : '<p class="muted">خصم 25 جنيه متاح للطلب الأول المؤهل بعد مراجعة سجل الطلبات.</p>'}`;
+    host.innerHTML = `<div class="lookup-card"><div class="lookup-stat"><small>الباقات للهدية التالية</small><b>${Number(status.paidPackagesTowardFree || 0)}/5</b></div><div class="lookup-stat"><small>شهور متتالية</small><b>${Number(status.monthlyStreak || 0)}/5</b></div><div class="lookup-stat"><small>باقات مجانية متاحة</small><b>${Number(status.freePackagesAvailable || 0)}</b></div></div><p class="muted">خصم 10 جنيه يُطبق تلقائيًا على كل عملية شحن مدفوعة.</p>`;
   } catch (error) {
     console.error(error);
     host.textContent = error.message || 'تعذر قراءة المكافآت حاليًا. حاول مرة أخرى.';
   }
+}
+
+function sendReceiptWhatsApp() {
+  if (!lastWhatsAppOrderUrl) return showStoreToast('رابط واتساب غير جاهز. أعد إرسال الطلب أو تواصل مع الدعم.');
+  window.open(lastWhatsAppOrderUrl, '_blank', 'noopener');
 }
 
 function copyOrderCode() {
@@ -424,10 +408,6 @@ function initPaymentOptions() {
   $('customerPhone')?.addEventListener('blur', refreshCustomerStatus);
   $('rewardSourceCode')?.addEventListener('change', refreshCustomerStatus);
   $('rewardSourceCode')?.addEventListener('blur', refreshCustomerStatus);
-  $('receiptFile')?.addEventListener('change', () => {
-    const file = $('receiptFile').files?.[0];
-    $('receiptFileName').textContent = file ? file.name : 'لم يتم اختيار ملف';
-  });
 }
 
 async function initStoreFirebase() {
@@ -437,15 +417,13 @@ async function initStoreFirebase() {
     return;
   }
   try {
-    const [appSdk, firestoreSdk, storageSdk] = await Promise.all([
+    const [appSdk, firestoreSdk] = await Promise.all([
       import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
-      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js'),
-      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js')
+      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js')
     ]);
     const app = appSdk.initializeApp(config, 'FlexiNetStore');
     storeDb = firestoreSdk.getFirestore(app);
-    storeStorage = storageSdk.getStorage(app);
-    storeFs = { ...firestoreSdk, ...storageSdk };
+    storeFs = { ...firestoreSdk };
     document.body.dataset.firebase = 'ready';
   } catch (error) {
     console.error('Store Firebase initialization failed', error);
@@ -461,6 +439,7 @@ window.trackOrder = trackOrder;
 window.lookupRewards = lookupRewards;
 window.copyTransferAccount = copyTransferAccount;
 window.copyOrderCode = copyOrderCode;
+window.sendReceiptWhatsApp = sendReceiptWhatsApp;
 window.goTrackOrder = goTrackOrder;
 window.closeSuccess = closeSuccess;
 
