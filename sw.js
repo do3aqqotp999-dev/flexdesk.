@@ -1,5 +1,5 @@
-const CACHE_NAME = 'flexdesk-shell-v21';
-const SHELL = ['./','./index.html','./styles.css?v=21','./app.js?v=21','./auth.js?v=19','./firebase-config.js?v=17','./manifest.webmanifest','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./mascot.png'];
+const CACHE_NAME = 'flexdesk-shell-v22';
+const SHELL = ['./','./index.html','./styles.css?v=22','./app.js?v=22','./auth.js?v=19','./firebase-config.js?v=17','./manifest.webmanifest','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./mascot.png'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);

@@ -6,6 +6,7 @@ let cloudUnsubscribe = null;
 let cloudWriteChain = Promise.resolve();
 let isApplyingCloudData = false;
 const SALE_PRICES = Object.freeze({ 15: 240, 20: 270, 30: 340, 35: 380, 40: 420, 50: 500, 60: 565 });
+const MAX_GIGS_PER_MEMBER = 200;
 let data = { families: [] };
 let toastTimer = null;
 let editingFamilyId = null;
@@ -422,15 +423,30 @@ function updateLinesSummary(members = allMembers()) {
   });
 }
 function renderRecentLines() {
-  const records = lineRecords().reverse().slice(0, 4);
-  if (!records.length) return `<div class="lines-empty-mini">لسه مفيش خطوط مضافة. استخدم «إضافة خط جديد» للبدء.</div>`;
-  return records.map(member => {
-    const gain = profit(member);
-    return `<article class="recent-line-row">
-      <div class="recent-line-number"><strong dir="ltr">${escapeHtml(member.number)}</strong><small>${escapeHtml(member.customerName || 'عميل بدون اسم')} · عيلة ${escapeHtml(member.familyNumber)}</small></div>
-      <span class="recent-line-count">${member.familyMemberCount} أرقام</span>
-      <strong class="recent-line-profit">${gain == null ? '—' : money(gain)}</strong>
-      <span class="status ${member.invoicePaid ? 'paid' : 'unpaid'}">${member.invoicePaid ? 'مدفوعة' : 'غير مدفوعة'}</span>
+  // The home page is grouped by the family main number, never by each customer number.
+  const recentFamilyIds = [...new Set(lineRecords().reverse().map(record => record.familyId))].slice(0, 4);
+  const families = recentFamilyIds.map(id => data.families.find(family => family.id === id)).filter(Boolean);
+  if (!families.length) return `<div class="lines-empty-mini">لسه مفيش عائلات بخطوط مضافة. استخدم «إضافة خط جديد» للبدء.</div>`;
+  return families.map(family => {
+    const members = Array.isArray(family.members) ? family.members : [];
+    const allocatedGigs = members.reduce((sum, member) => sum + num(member.gigs), 0);
+    const totalCapacity = members.length * MAX_GIGS_PER_MEMBER;
+    const usagePercent = totalCapacity ? Math.min(100, (allocatedGigs / totalCapacity) * 100) : 0;
+    const familyProfit = members.reduce((sum, member) => sum + (profit(member) ?? 0), 0);
+    const paidCount = members.filter(member => member.invoicePaid).length;
+    const invoiceStatus = !members.length ? 'unpaid' : paidCount === members.length ? 'paid' : paidCount === 0 ? 'unpaid' : 'partial';
+    const invoiceLabel = !members.length ? 'لا توجد فواتير' : paidCount === members.length ? 'كل الفواتير مدفوعة' : paidCount === 0 ? 'الفواتير غير مدفوعة' : `${paidCount} من ${members.length} فواتير مدفوعة`;
+    return `<article class="recent-family-row">
+      <div class="recent-family-head">
+        <div class="recent-family-primary"><small>الرقم الرئيسي للعيلة</small><strong dir="ltr">${escapeHtml(family.personalNumber || family.name || 'رقم غير محدد')}</strong></div>
+        <span class="recent-family-cycle"><svg><use href="#i-calendar"/></svg>${family.personalCycleDay ? `الفاتورة يوم ${escapeHtml(family.personalCycleDay)}` : 'يوم الفاتورة غير محدد'}</span>
+      </div>
+      <div class="recent-family-metrics">
+        <div class="recent-family-metric"><small>الخطوط التابعة</small><strong>${members.length} / 6</strong></div>
+        <div class="recent-family-metric recent-family-gigs"><small>إجمالي الجيجا الموزعة</small><strong dir="ltr">${allocatedGigs} <span>/ ${totalCapacity}</span> <em>GB</em></strong><div class="recent-gigs-track"><span style="width:${usagePercent.toFixed(1)}%"></span></div></div>
+        <div class="recent-family-metric recent-family-profit"><small>مكسب العيلة</small><strong>${money(familyProfit)}</strong></div>
+      </div>
+      <div class="recent-family-foot"><span class="status ${invoiceStatus}">${invoiceLabel}</span><button type="button" class="recent-family-open" onclick="openFamilyDetails('${family.id}')">تفاصيل العيلة <svg><use href="#i-arrow-left"/></svg></button></div>
     </article>`;
   }).join('');
 }
@@ -744,6 +760,7 @@ async function saveMemberEdit(event) {
   const discountEnabled = document.getElementById('editMemberDiscountEnabled').value === 'yes';
   const saleInput = document.getElementById('editMemberSale').value.trim();
   if (!number || !gigs || num(gigs) <= 0) return toast('اكتب رقم العميل وعدد الجيجا بشكل صحيح');
+  if (num(gigs) > MAX_GIGS_PER_MEMBER) return toast(`الحد الأقصى لكل خط عميل ${MAX_GIGS_PER_MEMBER} جيجا`);
   const duplicate = data.families.some(item => item.members.some(existing => existing.number === number && existing.id !== memberId));
   if (duplicate) return toast('رقم الهاتف ده مسجل بالفعل في التطبيق');
   const known = Object.prototype.hasOwnProperty.call(SALE_PRICES, num(gigs));
@@ -790,7 +807,7 @@ function memberEntryMarkup(index, member={}) {
     <div class="member-fields">
       <div class="field"><label>اسم العميل</label><input data-field="customerName" type="text" autocomplete="name" placeholder="اسم العميل" value="${customerName}"></div>
       <div class="field"><label>رقم العميل</label><input data-field="number" type="tel" inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx" value="${number}"></div>
-      <div class="field"><label>عدد الجيجا</label><input data-field="gigs" type="number" min="1" step="1" inputmode="numeric" placeholder="مثال: 30" value="${gigs}" oninput="updateFamilyPreviews()"></div>
+      <div class="field"><label>الجيجات المخصصة (حتى 200)</label><input data-field="gigs" type="number" min="1" max="200" step="1" inputmode="numeric" placeholder="من 1 إلى 200" value="${gigs}" oninput="updateFamilyPreviews()"></div>
       <div class="field"><label>هل يوجد خصم؟</label><select data-field="discountEnabled" onchange="toggleDiscountField(this);updateFamilyPreviews()"><option value="no" ${discountEnabled?'':'selected'}>مفيش خصم</option><option value="yes" ${discountEnabled?'selected':''}>فيه خصم</option></select></div>
       <div class="field ${discountEnabled?'':'hidden'}" data-discount-field><label>قيمة الخصم بالجنيه</label><input data-field="discount" type="number" min="0" step="0.01" inputmode="decimal" value="${discount}" oninput="updateFamilyPreviews()"></div>
       <div class="field"><label>حالة الفاتورة</label><select data-field="invoicePaid"><option value="no" ${invoicePaid?'':'selected'}>لسه مدفعتش</option><option value="yes" ${invoicePaid?'selected':''}>مدفوعة</option></select></div>
@@ -877,6 +894,7 @@ function saveFamilyWizard(event) {
     const customerName = get('customerName').trim();
     if (!number && !gigs && !customerName) continue;
     if (!number || !gigs || num(gigs) <= 0) return toast('أكمل رقم العميل وعدد الجيجا لكل رقم');
+    if (num(gigs) > MAX_GIGS_PER_MEMBER) return toast(`الحد الأقصى لكل رقم عميل ${MAX_GIGS_PER_MEMBER} جيجا`);
     const discountEnabled = get('discountEnabled') === 'yes';
     const saleOverride = get('saleOverride').trim();
     if (!Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) && saleOverride === '') return toast(`أدخل سعر البيع اليدوي لباقة ${gigs} جيجا`);

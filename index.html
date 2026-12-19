@@ -12,9 +12,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <title>FlexDesk — إدارة WE Flex</title>
-  <link rel="stylesheet" href="./styles.css?v=21">
+  <link rel="stylesheet" href="./styles.css?v=22">
   <script src="./firebase-config.js?v=17"></script>
-  <script defer src="./app.js?v=21"></script>
+  <script defer src="./app.js?v=22"></script>
   <script type="module" src="./auth.js?v=19"></script>
 </head>
 <body>
@@ -109,7 +109,7 @@
     <button class="add-family-hero" onclick="openFamilyWizard()"><span class="hero-icon"><svg><use href="#i-users"/></svg></span><span><strong>إضافة عيلة جديدة</strong><small>إنشاء عيلة وإضافة أرقامها</small></span><b>←</b></button>
     <button class="add-line-hero" onclick="openNewLineModal(true)"><span class="hero-icon"><svg><use href="#i-phone"/></svg></span><span><strong>إضافة خط جديد</strong><small>اختار العيلة وسجّل رقم العميل</small></span><b>←</b></button>
    </div>
-   <div class="panel recent-panel"><div class="panel-title"><h3>آخر الخطوط المضافة</h3><button class="textbtn" onclick="navigate('lines')">عرض الكل</button></div><div id="recentLines"></div></div>
+   <div class="panel recent-panel"><div class="panel-title"><h3>الخطوط حسب العيلة</h3><button class="textbtn" onclick="navigate('lines')">عرض الكل</button></div><div id="recentLines"></div></div>
   </section>
   <section class="page hidden" id="page-families"><div class="pagebar"><div><h1>العائلات</h1><p>ابحث برقم العميل أو اسمه أو رقمك الأساسي</p></div><button class="btn btn-primary" onclick="openFamilyWizard()"><svg><use href="#i-plus"/></svg>إضافة عيلة</button></div><label class="search-field" for="familySearch"><svg><use href="#i-search"/></svg><input id="familySearch" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="ابحث باسم العميل أو رقم الهاتف..."><span class="search-hint">بحث</span></label><div class="filters" id="familyFilters"><button class="filter active" data-filter="all">الكل</button><button class="filter" data-filter="unpaid">عائلات لديها مستحقات</button><button class="filter" data-filter="discount">عليها خصم</button></div><div class="family-list" id="familiesList"></div></section>
   <section class="page hidden" id="page-lines">
@@ -152,7 +152,7 @@
     <div class="field wide"><label for="editMemberName">اسم العميل</label><input id="editMemberName" type="text" autocomplete="name" placeholder="اسم العميل"></div>
     <div class="field wide"><label for="editMemberNumber">رقم العميل</label><input id="editMemberNumber" type="tel" inputmode="tel" required placeholder="01xxxxxxxxx"></div>
     <div class="field wide hidden" id="editMemberFamilyWrap"><label for="editMemberFamily">اختار العيلة التابع لها الخط</label><select id="editMemberFamily"><option value="">اختار العيلة</option></select><small class="field-help">تقدر تضيف الخط لأي عيلة فيها مكان، بحد أقصى 6 أرقام عملاء.</small></div>
-    <div class="field"><label for="editMemberGigs">عدد الجيجا</label><input id="editMemberGigs" type="number" min="1" step="1" required inputmode="numeric" oninput="updateMemberEditPreview()"></div>
+    <div class="field"><label for="editMemberGigs">الجيجات المخصصة (حتى 200)</label><input id="editMemberGigs" type="number" min="1" max="200" step="1" required inputmode="numeric" oninput="updateMemberEditPreview()"></div>
     <div class="field"><label for="editMemberCycle">دورة الباقة</label><select id="editMemberCycle"><option value="1">يوم 1</option><option value="16">يوم 16</option></select></div>
     <div class="field"><label for="editMemberDiscountEnabled">هل يوجد خصم؟</label><select id="editMemberDiscountEnabled" onchange="toggleMemberEditDiscount();updateMemberEditPreview()"><option value="no">مفيش خصم</option><option value="yes">فيه خصم</option></select></div>
     <div class="field hidden" id="editMemberDiscountWrap"><label for="editMemberDiscount">قيمة الخصم بالجنيه</label><input id="editMemberDiscount" type="number" min="0" step="0.01" inputmode="decimal" value="0" oninput="updateMemberEditPreview()"></div>
