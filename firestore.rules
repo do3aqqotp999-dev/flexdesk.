@@ -8,7 +8,7 @@ service cloud.firestore {
     // Only this verified email is the FlexDesk app administrator.
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email == 'ahmed1@gmail.com'
+        && request.auth.token.email == 'do3aqqotp999@gmail.com'
         && request.auth.token.email_verified == true;
     }
 

@@ -14,7 +14,7 @@ const configured = Boolean(config.apiKey && !config.apiKey.includes('PASTE_') &&
 let sdk = null;
 let firestoreSdk = null;
 let firestore = null;
-const ADMIN_EMAIL = 'ahmed1@gmail.com';
+const ADMIN_EMAIL = 'do3aqqotp999@gmail.com';
 
 function setError(message) { errorBox.textContent = message || ''; }
 function translateError(error) {
@@ -59,18 +59,14 @@ form.addEventListener('submit', async event => {
   const password = passwordInput.value;
   submit.disabled = true; submit.textContent = 'جارٍ التحقق...';
   try {
-    const credential = mode === 'signup'
-      ? await sdk.createUserWithEmailAndPassword(auth,email,password)
-      : await sdk.signInWithEmailAndPassword(auth,email,password);
-    const user = credential.user || auth.currentUser;
-    const profile = await window.flexAdminStore.ensureProfile(user);
-    if (profile?.blocked) {
-      await sdk.signOut(auth);
-      setError('هذا الحساب موقوف عن استخدام FlexDesk. تواصل مع مسؤول التطبيق.');
-      return;
+    // Firebase's auth-state observer handles profile checks and app entry.
+    // Do not initialize the account here as well, otherwise sign-in can race
+    // the observer and create duplicate Firestore listeners.
+    if (mode === 'signup') {
+      await sdk.createUserWithEmailAndPassword(auth,email,password);
+    } else {
+      await sdk.signInWithEmailAndPassword(auth,email,password);
     }
-    // Only enter the app after the user explicitly submits the login/sign-up form.
-    await window.setAuthUser(user);
   } catch (error) {
     console.error('Sign-in or account data initialization failed', error);
     setError(error?.code ? translateError(error) : (error?.message || 'تم تسجيل الدخول، لكن تعذر تحميل بيانات الحساب. تأكد من إعداد Firestore وقواعد الحماية.'));
@@ -92,6 +88,8 @@ async function initializeFirebaseAuth() {
     const firebaseApp = appSdk.initializeApp(config);
     auth = authSdk.getAuth(firebaseApp);
     sdk = authSdk;
+    // Keep the user's Firebase session across refreshes and browser restarts.
+    await authSdk.setPersistence(auth, authSdk.browserLocalPersistence);
     firestoreSdk = fsSdk;
     firestore = fsSdk.getFirestore(firebaseApp);
 
@@ -185,9 +183,21 @@ async function initializeFirebaseAuth() {
     };
 
     window.flexAuthSignOut = () => authSdk.signOut(auth);
-    authSdk.onAuthStateChanged(auth,user => {
-      // Do not auto-skip the welcome screen or login screen on page load.
-      if (!user && window.flexDeskSessionActive) window.setAuthUser(null,true);
+    authSdk.onAuthStateChanged(auth, async user => {
+      // Restore a previously signed-in session after refresh. The same path
+      // also handles a fresh sign-in and an explicit sign-out.
+      if (user) {
+        try {
+          await window.setAuthUser(user);
+        } catch (error) {
+          console.error('Could not restore Firebase session', error);
+          setError('تعذر استعادة جلسة الحساب. حدّث الصفحة وحاول مرة أخرى.');
+        }
+      } else {
+        // On a fresh page load with no persisted Firebase user, show login.
+        // This also handles an explicit sign-out without relying on an in-memory flag.
+        await window.setAuthUser(null,true);
+      }
     });
   } catch (error) {
     console.error('Firebase initialization failed',error);

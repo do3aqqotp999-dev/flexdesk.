@@ -12,10 +12,10 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <title>FlexDesk — إدارة WE Flex</title>
-  <link rel="stylesheet" href="./styles.css?v=15">
-  <script src="./firebase-config.js?v=15"></script>
-  <script defer src="./app.js?v=15"></script>
-  <script type="module" src="./auth.js?v=15"></script>
+  <link rel="stylesheet" href="./styles.css?v=17">
+  <script src="./firebase-config.js?v=17"></script>
+  <script defer src="./app.js?v=17"></script>
+  <script type="module" src="./auth.js?v=17"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
@@ -112,7 +112,7 @@
     <div class="pagebar"><div><h1>إدارة المستخدمين</h1><p>لوحة خاصة بمدير FlexDesk فقط</p></div><button class="btn btn-soft" onclick="navigate('settings')">رجوع</button></div>
     <div class="admin-notice"><svg><use href="#i-lock"/></svg><span>لا يمكن عرض كلمات المرور. يمكنك إرسال رابط آمن لتغييرها أو إيقاف وصول الحساب إلى التطبيق.</span></div>
     <div class="admin-summary"><div><small>الحسابات المسجلة</small><strong id="adminUsersCount">—</strong></div><button class="btn btn-primary" type="button" onclick="refreshAdminUsers()"><svg><use href="#i-sparkles"/></svg> تحديث القائمة</button></div>
-    <div id="adminVerificationNotice" class="admin-verify hidden"><strong>تأكيد بريد المدير مطلوب</strong><p>افتح رسالة التحقق المرسلة إلى ahmed1@gmail.com ثم ارجع وسجّل الدخول مرة أخرى.</p><div class="admin-verify-actions"><button class="btn btn-primary" type="button" onclick="sendAdminVerification()">إرسال رسالة التأكيد</button><button class="btn btn-soft" type="button" onclick="refreshAdminVerification()">أكدت البريد؟ تحديث</button></div></div>
+    <div id="adminVerificationNotice" class="admin-verify hidden"><strong>تأكيد بريد المدير مطلوب</strong><p>افتح رسالة التحقق المرسلة إلى do3aqqotp999@gmail.com ثم ارجع وسجّل الدخول مرة أخرى.</p><div class="admin-verify-actions"><button class="btn btn-primary" type="button" onclick="sendAdminVerification()">إرسال رسالة التأكيد</button><button class="btn btn-soft" type="button" onclick="refreshAdminVerification()">أكدت البريد؟ تحديث</button></div></div>
     <div id="adminUsersList" class="admin-users-list"><div class="admin-loading">اضغط «تحديث القائمة» لعرض المستخدمين.</div></div>
     <p class="admin-footnote">القائمة تعرض الحسابات التي سجلت الدخول إلى FlexDesk بعد تفعيل سجل المستخدمين. الحساب المحظور لا يستطيع الوصول لبيانات التطبيق، حتى لو ظل حسابه موجودًا في Firebase Authentication.</p>
   </section>

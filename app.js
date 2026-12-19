@@ -16,7 +16,7 @@ let pendingConfirmAction = null;
 let activeFamilyFilter = 'all';
 let profileUnsubscribe = null;
 let adminUsersCache = [];
-const ADMIN_EMAIL = 'ahmed1@gmail.com';
+const ADMIN_EMAIL = 'do3aqqotp999@gmail.com';
 
 function uid() { return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`; }
 function num(value) { const result = Number(value); return Number.isFinite(result) ? result : 0; }
@@ -783,7 +783,7 @@ async function handleAdminUserAction(button) {
 async function sendAdminVerification() {
   try {
     await window.flexAdminStore.sendAdminVerification();
-    toast('أرسلنا رسالة تأكيد إلى ahmed1@gmail.com. افتح الرسالة ثم ارجع للتطبيق.');
+    toast('أرسلنا رسالة تأكيد إلى do3aqqotp999@gmail.com. افتح الرسالة ثم ارجع للتطبيق.');
   } catch (error) {
     toast(error.message || 'تعذر إرسال رسالة التأكيد.');
   }
