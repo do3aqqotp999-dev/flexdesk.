@@ -12,9 +12,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <title>FlexDesk — إدارة WE Flex</title>
-  <link rel="stylesheet" href="./styles.css?v=19">
+  <link rel="stylesheet" href="./styles.css?v=20">
   <script src="./firebase-config.js?v=17"></script>
-  <script defer src="./app.js?v=19"></script>
+  <script defer src="./app.js?v=20"></script>
   <script type="module" src="./auth.js?v=19"></script>
 </head>
 <body>
@@ -130,7 +130,7 @@
 <div class="modal-backdrop" id="familyBackdrop" onclick="if(event.target===this)closeFamilyWizard()"><div class="modal family-modal"><div class="modal-head"><div><h3 id="familyModalTitle">إضافة عيلة جديدة</h3><p class="modal-subtitle">أدخل رقم خطك الأساسي ودورة باقته، ثم أرقام العملاء</p></div><button class="close" type="button" onclick="closeFamilyWizard()">×</button></div><form id="familyForm" onsubmit="saveFamilyWizard(event)"><div class="family-base-fields"><div class="field"><label for="personalNumber">رقم خطك الأساسي</label><input id="personalNumber" name="personalNumber" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" required></div><div class="field"><label for="personalCycleDay">دورة باقة خطك الأساسي</label><select id="personalCycleDay" name="personalCycleDay" required><option value="">اختار يوم الباقة</option><option value="1">يوم 1</option><option value="16">يوم 16</option></select></div></div><div class="members-heading"><div><strong>أرقام العملاء</strong><small>تقدر تضيف حتى 6 أرقام في العيلة</small></div><span id="memberCountBadge">0 / 6</span></div><div id="familyMembersEditor" class="family-members-editor"></div><button class="btn btn-add-member" id="addMemberRowButton" type="button" onclick="addMemberRow()"><svg><use href="#i-plus"/></svg>إضافة رقم للعميل</button><div class="form-actions"><button class="btn btn-primary" type="submit">حفظ العيلة</button><button class="btn btn-soft" type="button" onclick="closeFamilyWizard()">إلغاء</button></div></form></div></div>
 
 <div class="modal-backdrop" id="memberEditBackdrop" onclick="if(event.target===this)closeMemberEdit()">
- <div class="modal member-edit-modal"><div class="modal-head"><div><h3>تعديل بيانات الرقم</h3><p class="modal-subtitle">حدّث بيانات العميل وسيتم إعادة حساب المكسب تلقائيًا</p></div><button class="close" type="button" onclick="closeMemberEdit()">×</button></div>
+ <div class="modal member-edit-modal"><div class="modal-head"><div><h3 id="memberEditTitle">تعديل بيانات الرقم</h3><p class="modal-subtitle" id="memberEditSubtitle">حدّث بيانات العميل وسيتم إعادة حساب المكسب تلقائيًا</p></div><button class="close" type="button" onclick="closeMemberEdit()">×</button></div>
   <form id="memberEditForm" onsubmit="saveMemberEdit(event)">
    <div class="member-edit-grid">
     <div class="field wide"><label for="editMemberName">اسم العميل</label><input id="editMemberName" type="text" autocomplete="name" placeholder="اسم العميل"></div>
@@ -143,7 +143,7 @@
     <div class="field wide hidden" id="editMemberSaleWrap"><label for="editMemberSale">سعر البيع اليدوي</label><input id="editMemberSale" type="number" min="0" step="0.01" inputmode="decimal" oninput="updateMemberEditPreview()"></div>
    </div>
    <div class="price-preview edit-price-preview"><div class="price-chip"><span>سعر الجملة</span><strong id="editPreviewWholesale">—</strong></div><div class="price-chip"><span>سعر البيع</span><strong id="editPreviewSale">—</strong></div><div class="price-chip profit"><span>المكسب بعد الخصم</span><strong id="editPreviewProfit">—</strong></div></div>
-   <div class="form-actions"><button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg> حفظ التعديل</button><button class="btn btn-soft" type="button" onclick="closeMemberEdit()">إلغاء</button></div>
+   <div class="form-actions"><button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg> <span id="memberEditSubmitLabel">حفظ التعديل</span></button><button class="btn btn-soft" type="button" onclick="closeMemberEdit()">إلغاء</button></div>
   </form>
  </div>
 </div>

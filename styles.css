@@ -169,3 +169,32 @@ body{background-color:#09091d}
 .auth-options-row .auth-forgot{margin:0;white-space:nowrap}
 .auth-remember-help{font-size:9px;line-height:1.7;color:#a99fcf;margin:3px 0 10px;text-align:right}
 .auth-remember-help.hidden{display:none}
+
+
+/* v20: show every customer line and its key details directly on the family card */
+.family-inline-members{display:grid;gap:9px;padding:11px 14px 0}
+.family-inline-member{padding:11px 12px;border-radius:15px;background:linear-gradient(145deg,rgba(42,32,91,.82),rgba(20,18,49,.9));border:1px solid rgba(174,150,255,.16)}
+.family-inline-member-head{display:flex;align-items:center;gap:9px;min-width:0}
+.family-inline-member-identity{display:grid;gap:3px;min-width:0;flex:1}
+.family-inline-member-identity strong{font-size:11px;font-weight:950;color:#f4efff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.family-inline-member-identity b{font-size:12px;font-weight:900;color:#fff;direction:ltr;text-align:right;letter-spacing:.2px}
+.family-inline-actions{display:flex;gap:5px;flex:none}
+.family-inline-actions .member-action{width:30px;height:30px;border-radius:9px}
+.family-inline-actions .member-action svg{width:15px;height:15px}
+.family-inline-data{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.family-inline-data>span{min-width:0;padding:7px 8px;border-radius:10px;background:rgba(255,255,255,.045);border:1px solid rgba(214,203,255,.055)}
+.family-inline-data small{display:block;font-size:7px;color:#a99fce}
+.family-inline-data strong{display:block;margin-top:3px;font-size:9px;color:#f4efff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.family-inline-data .inline-profit{background:rgba(33,190,137,.12);border-color:rgba(67,230,177,.13)}
+.family-inline-data .inline-profit strong{color:#70edbd}
+.family-inline-badges{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:8px}
+.family-inline-badges .status{background:rgba(255,255,255,.07);color:#d4cbed;font-size:7px;padding:5px 7px}
+.family-inline-badges .status.paid{background:rgba(32,190,139,.14);color:#7df0c4}
+.family-inline-badges .status.unpaid{background:rgba(255,70,118,.14);color:#ff9bb8}
+.family-inline-badges .status.discount{background:rgba(255,177,72,.13);color:#ffd08c}
+.family-inline-empty{padding:13px 10px;text-align:center;color:#b8aed7;font-size:9px;border:1px dashed rgba(179,153,255,.2);border-radius:13px}
+.family-footer{gap:12px;align-items:center}
+.family-add-line{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;border:1px solid rgba(156,124,255,.3);border-radius:11px;padding:9px 11px;background:linear-gradient(110deg,rgba(88,55,180,.45),rgba(44,87,181,.32));color:#f4edff;font-size:9px;font-weight:950;box-shadow:0 5px 14px rgba(30,13,71,.2)}
+.family-add-line svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
+.family-add-line:disabled{opacity:.42;cursor:not-allowed;filter:grayscale(.3)}
+@media(max-width:520px){.family-inline-members{padding-inline:10px}.family-inline-data{grid-template-columns:repeat(2,minmax(0,1fr))}.family-footer{align-items:stretch;flex-direction:column}.family-add-line{width:100%;padding:10px}.family-summary{justify-content:space-between}}
