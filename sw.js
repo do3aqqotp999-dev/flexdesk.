@@ -1,5 +1,5 @@
-const CACHE_NAME = 'flexdesk-shell-v22';
-const SHELL = ['./','./index.html','./styles.css?v=22','./app.js?v=22','./auth.js?v=19','./firebase-config.js?v=17','./manifest.webmanifest','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./mascot.png'];
+const CACHE_NAME = 'flexdesk-shell-v24';
+const SHELL = ['./','./index.html','./styles.css?v=24','./app.js?v=24','./auth.js?v=21','./firebase-config.js?v=17','./manifest.webmanifest','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./mascot.png','./store.html','./store.css?v=25','./store.js?v=25','./store-hero.webp'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
@@ -25,7 +25,7 @@ self.addEventListener('fetch', event => {
         const response = await fetch(request);
         if (response.ok) (await caches.open(CACHE_NAME)).put('./index.html',response.clone());
         return response;
-      } catch { return (await caches.match('./index.html')) || Response.error(); }
+      } catch { return (await caches.match(request)) || (await caches.match('./index.html')) || Response.error(); }
     })());
     return;
   }

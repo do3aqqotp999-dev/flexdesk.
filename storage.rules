@@ -1,0 +1,21 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'do3aqqotp999@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    match /payment-receipts/{orderId}/{fileName} {
+      // Anyone can upload a small receipt only under a random 12-character order ID.
+      // The file is private: only the verified store owner can read it.
+      allow create: if orderId.matches('^[A-HJ-NP-Z2-9]{12}$')
+        && fileName.matches('^[A-Za-z0-9._-]+$')
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+  }
+}

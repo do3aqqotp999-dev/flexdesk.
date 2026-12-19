@@ -67,5 +67,141 @@ service cloud.firestore {
         ]);
       allow delete: if isActiveUser(userId);
     }
+
+
+    // Public Flexi Net Store: customers may submit a tightly validated order,
+    // but only the verified store owner can read the order inbox or change its status.
+    function validStorePackage(gb, price) {
+      return (gb == 15 && price == 240)
+        || (gb == 20 && price == 270)
+        || (gb == 30 && price == 340)
+        || (gb == 35 && price == 380)
+        || (gb == 40 && price == 420)
+        || (gb == 50 && price == 500)
+        || (gb == 60 && price == 565)
+        || (gb == 70 && price == 640)
+        || (gb == 80 && price == 725)
+        || (gb == 90 && price == 810)
+        || (gb == 100 && price == 900);
+    }
+
+    function isStoreVisitor() {
+      return request.auth == null || !isAdmin();
+    }
+
+    function validStoreOrderCode(code) {
+      return code is string && code.matches('^[A-HJ-NP-Z2-9]{12}$');
+    }
+
+    function welcomeClaimMatchesOrder(phoneHash, orderCode) {
+      return existsAfter(/databases/$(database)/documents/storeWelcomeClaims/$(phoneHash))
+        && getAfter(/databases/$(database)/documents/storeWelcomeClaims/$(phoneHash)).data.orderCode == orderCode
+        && getAfter(/databases/$(database)/documents/storeWelcomeClaims/$(phoneHash)).data.status == 'reserved';
+    }
+
+    match /storeOrders/{orderId} {
+      allow create: if isStoreVisitor()
+        && request.resource.data.keys().hasOnly([
+          'orderCode', 'customerName', 'customerPhone', 'phoneHash', 'rewardSourceCode',
+          'packageGb', 'packagePrice', 'welcomeDiscount', 'totalDue',
+          'paymentMethod', 'paymentStatus', 'receiptPath', 'isFreeRedemption',
+          'monthlySubscription', 'status', 'source', 'createdAt'
+        ])
+        && request.resource.data.orderCode == orderId
+        && validStoreOrderCode(orderId)
+        && request.resource.data.customerName is string
+        && request.resource.data.customerName.size() >= 2
+        && request.resource.data.customerName.size() <= 80
+        && request.resource.data.customerPhone is string
+        && request.resource.data.customerPhone.matches('^01[0125][0-9]{8}$')
+        && request.resource.data.phoneHash is string
+        && request.resource.data.phoneHash.matches('^[a-f0-9]{64}$')
+        && request.resource.data.packageGb is int
+        && request.resource.data.packagePrice is number
+        && validStorePackage(request.resource.data.packageGb, request.resource.data.packagePrice)
+        && request.resource.data.welcomeDiscount is number
+        && request.resource.data.totalDue is number
+        && request.resource.data.monthlySubscription is bool
+        && request.resource.data.isFreeRedemption is bool
+        && request.resource.data.rewardSourceCode is string
+        && request.resource.data.status == 'pending_review'
+        && request.resource.data.source == 'Flexi Net Store'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.receiptPath is string
+        && (
+          (request.resource.data.isFreeRedemption == true
+            && request.resource.data.paymentMethod == 'reward'
+            && request.resource.data.paymentStatus == 'not_required'
+            && request.resource.data.welcomeDiscount == 0
+            && validStoreOrderCode(request.resource.data.rewardSourceCode)
+            && request.resource.data.totalDue == 0
+            && request.resource.data.receiptPath == '')
+          ||
+          (request.resource.data.isFreeRedemption == false
+            && request.resource.data.paymentMethod in ['instapay', 'vodafone_cash']
+            && request.resource.data.paymentStatus == 'pending_verification'
+            && request.resource.data.rewardSourceCode == ''
+            && request.resource.data.welcomeDiscount in [0, 25]
+            && (request.resource.data.welcomeDiscount == 0
+              || welcomeClaimMatchesOrder(request.resource.data.phoneHash, orderId))
+            && request.resource.data.totalDue == request.resource.data.packagePrice - request.resource.data.welcomeDiscount
+            && request.resource.data.receiptPath.matches('^payment-receipts/[A-HJ-NP-Z2-9]{12}/[A-Za-z0-9._-]+$'))
+        );
+      allow get, list: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    // A customer can check one status record with a random 12-character code.
+    // Only the last four phone digits are exposed; the full phone hash stays private.
+    match /storeOrderPublicStatus/{orderCode} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isStoreVisitor()
+        && request.resource.data.keys().hasOnly(['orderCode', 'status', 'packageGb', 'totalDue', 'phoneLast4', 'createdAt'])
+        && request.resource.data.orderCode == orderCode
+        && validStoreOrderCode(orderCode)
+        && request.resource.data.status == 'pending_review'
+        && request.resource.data.packageGb is int
+        && request.resource.data.totalDue is number
+        && request.resource.data.phoneLast4 is string
+        && request.resource.data.phoneLast4.matches('^[0-9]{4}$')
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // One unique first-order claim per normalized phone hash. Visitors can create
+    // a reservation only in the same atomic batch as its discounted order.
+    match /storeWelcomeClaims/{phoneHash} {
+      allow get, list: if isAdmin();
+      allow create: if (
+          isStoreVisitor()
+          && phoneHash.matches('^[a-f0-9]{64}$')
+          && request.resource.data.keys().hasOnly(['phoneHash', 'orderCode', 'status', 'createdAt'])
+          && request.resource.data.phoneHash == phoneHash
+          && validStoreOrderCode(request.resource.data.orderCode)
+          && request.resource.data.status == 'reserved'
+          && request.resource.data.createdAt == request.time
+          && welcomeClaimMatchesOrder(phoneHash, request.resource.data.orderCode)
+          && getAfter(/databases/$(database)/documents/storeOrders/$(request.resource.data.orderCode)).data.welcomeDiscount == 25
+        ) || (
+          isAdmin()
+          && phoneHash.matches('^[a-f0-9]{64}$')
+          && request.resource.data.keys().hasOnly(['phoneHash', 'orderCode', 'status', 'createdAt', 'usedAt'])
+          && request.resource.data.phoneHash == phoneHash
+          && validStoreOrderCode(request.resource.data.orderCode)
+          && request.resource.data.status == 'used'
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.usedAt == request.time
+        );
+      allow update, delete: if isAdmin();
+    }
+
+    // Public get is intentionally limited to one hash-keyed rewards summary.
+    // No customer names, mobile numbers, receipts, or order list are exposed.
+    match /storeCustomerStatus/{phoneHash} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
   }
 }

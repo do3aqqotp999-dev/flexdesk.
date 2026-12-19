@@ -156,12 +156,14 @@ async function initializeFirebaseAuth() {
     return;
   }
   try {
-    const [appSdk, authSdk, fsSdk] = await Promise.all([
+    const [appSdk, authSdk, fsSdk, storageSdk] = await Promise.all([
       import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
       import('https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'),
-      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js')
+      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js'),
+      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js')
     ]);
     const firebaseApp = appSdk.initializeApp(config);
+    const storage = storageSdk.getStorage(firebaseApp);
     auth = authSdk.getAuth(firebaseApp);
     sdk = authSdk;
     // Keep the user's Firebase session across refreshes and browser restarts.
@@ -255,6 +257,184 @@ async function initializeFirebaseAuth() {
         await authSdk.reload(auth.currentUser);
         await authSdk.getIdToken(auth.currentUser, true);
         return Boolean(auth.currentUser.emailVerified);
+      }
+    };
+
+    window.flexStoreAdmin = {
+      assertAdmin() {
+        if (!auth.currentUser?.email || auth.currentUser.email.toLowerCase() !== ADMIN_EMAIL || !auth.currentUser.emailVerified) {
+          throw new Error('إدارة طلبات المتجر تتطلب تسجيل الدخول ببريد المدير وتأكيده.');
+        }
+      },
+      watchOrders(onData, onError) {
+        this.assertAdmin();
+        const ordersQuery = fsSdk.query(
+          fsSdk.collection(firestore, 'storeOrders'),
+          fsSdk.orderBy('createdAt', 'desc'),
+          fsSdk.limit(100)
+        );
+        return fsSdk.onSnapshot(ordersQuery, snapshot => {
+          onData(snapshot.docs.map(item => ({ id: item.id, ...item.data() })));
+        }, onError);
+      },
+      async getReceiptUrl(path) {
+        this.assertAdmin();
+        if (!path || typeof path !== 'string') throw new Error('مسار الإيصال غير صالح.');
+        return await storageSdk.getDownloadURL(storageSdk.ref(storage, path));
+      },
+      async setPaymentVerified(orderId) {
+        this.assertAdmin();
+        const orderRef = fsSdk.doc(firestore, 'storeOrders', orderId);
+        await fsSdk.runTransaction(firestore, async transaction => {
+          const snap = await transaction.get(orderRef);
+          if (!snap.exists()) throw new Error('الطلب غير موجود.');
+          const order = snap.data();
+          if (order.isFreeRedemption) throw new Error('هذا طلب مكافأة مجانية ولا يحتاج تحويلًا. استخدم زر اعتماد وتنفيذ المكافأة.');
+          if (order.status !== 'pending_review') throw new Error('حالة الطلب تغيّرت بالفعل. حدّث القائمة.');
+          transaction.update(orderRef, {
+            status: 'payment_verified',
+            paymentStatus: 'verified',
+            paymentVerifiedAt: fsSdk.serverTimestamp(),
+            paymentVerifiedBy: auth.currentUser.uid,
+            updatedAt: fsSdk.serverTimestamp()
+          });
+          const publicRef = fsSdk.doc(firestore, 'storeOrderPublicStatus', order.orderCode);
+          transaction.update(publicRef, { status: 'payment_verified', updatedAt: fsSdk.serverTimestamp() });
+        });
+      },
+      async rejectOrder(orderId) {
+        this.assertAdmin();
+        const orderRef = fsSdk.doc(firestore, 'storeOrders', orderId);
+        await fsSdk.runTransaction(firestore, async transaction => {
+          const snap = await transaction.get(orderRef);
+          if (!snap.exists()) throw new Error('الطلب غير موجود.');
+          const order = snap.data();
+          if (order.status === 'completed') throw new Error('لا يمكن رفض طلب تم تنفيذه.');
+          let claimRef = null;
+          let claimSnap = null;
+          let customerSnap = null;
+          if (Number(order.welcomeDiscount || 0) > 0 && order.phoneHash) {
+            claimRef = fsSdk.doc(firestore, 'storeWelcomeClaims', order.phoneHash);
+            const customerRef = fsSdk.doc(firestore, 'storeCustomerStatus', order.phoneHash);
+            claimSnap = await transaction.get(claimRef);
+            customerSnap = await transaction.get(customerRef);
+          }
+          transaction.update(orderRef, { status: 'rejected', rejectedAt: fsSdk.serverTimestamp(), rejectedBy: auth.currentUser.uid, updatedAt: fsSdk.serverTimestamp() });
+          const publicRef = fsSdk.doc(firestore, 'storeOrderPublicStatus', order.orderCode);
+          transaction.update(publicRef, { status: 'rejected', updatedAt: fsSdk.serverTimestamp() });
+          if (claimSnap?.exists() && claimSnap.data().orderCode === order.orderCode && claimSnap.data().status === 'reserved') {
+            if (customerSnap?.exists() && customerSnap.data().welcomeDiscountUsed) {
+              transaction.update(claimRef, { status: 'used', usedAt: fsSdk.serverTimestamp(), updatedAt: fsSdk.serverTimestamp() });
+            } else {
+              transaction.delete(claimRef);
+            }
+          }
+        });
+      },
+      async completeOrder(orderId) {
+        this.assertAdmin();
+        const orderRef = fsSdk.doc(firestore, 'storeOrders', orderId);
+        await fsSdk.runTransaction(firestore, async transaction => {
+          const orderSnap = await transaction.get(orderRef);
+          if (!orderSnap.exists()) throw new Error('الطلب غير موجود.');
+          const order = orderSnap.data();
+          if (order.status === 'completed') return;
+          if (order.status === 'rejected') throw new Error('لا يمكن تنفيذ طلب مرفوض.');
+          if (!order.isFreeRedemption && Number(order.totalDue || 0) > 0 && order.paymentStatus !== 'verified') {
+            throw new Error('أكد وصول المبلغ أولًا، ثم نفّذ الباقة.');
+          }
+          if (!order.phoneHash || !/^[a-f0-9]{64}$/.test(order.phoneHash)) throw new Error('بيانات العميل غير مكتملة؛ لا يمكن تحديث المكافآت بأمان.');
+          const customerRef = fsSdk.doc(firestore, 'storeCustomerStatus', order.phoneHash);
+          const welcomeClaimRef = fsSdk.doc(firestore, 'storeWelcomeClaims', order.phoneHash);
+          const customerSnap = await transaction.get(customerRef);
+          const welcomeClaimSnap = await transaction.get(welcomeClaimRef);
+          const customer = customerSnap.exists() ? customerSnap.data() : {};
+          let freePackagesAvailable = Number(customer.freePackagesAvailable || 0);
+          let paidPackagesTowardFree = Number(customer.paidPackagesTowardFree || 0);
+          let monthlyStreak = Number(customer.monthlyStreak || 0);
+          let lastMonthlyMonth = String(customer.lastMonthlyMonth || '');
+          let welcomeDiscountUsed = Boolean(customer.welcomeDiscountUsed);
+          let lastCompletedPackageGb = Number(customer.lastCompletedPackageGb || 0);
+          let rewardMessages = [];
+
+          if (order.isFreeRedemption) {
+            if (freePackagesAvailable < 1) throw new Error('لا توجد مكافأة مجانية متاحة لهذا الرقم. راجع تقدم العميل قبل التنفيذ.');
+            freePackagesAvailable -= 1;
+          } else {
+            if (Number(order.welcomeDiscount || 0) > 0) {
+              if (welcomeDiscountUsed) throw new Error('هذا الرقم استخدم خصم أول طلب بالفعل. لا تعتمد الطلب قبل مراجعة فرق السعر أو رفضه.');
+              if (!welcomeClaimSnap.exists() || welcomeClaimSnap.data().orderCode !== order.orderCode || welcomeClaimSnap.data().status !== 'reserved') {
+                throw new Error('حجز خصم أول طلب غير موجود أو مرتبط بطلب آخر. راجع الطلب قبل اعتماده.');
+              }
+            }
+            // The first paid and completed purchase consumes first-order eligibility,
+            // even if the customer did not receive the discount in that order.
+            welcomeDiscountUsed = true;
+            paidPackagesTowardFree += 1;
+            if (paidPackagesTowardFree >= 5) {
+              paidPackagesTowardFree = 0;
+              freePackagesAvailable += 1;
+              rewardMessages.push('استحق باقة مجانية بعد 5 باقات مدفوعة');
+            }
+            if (order.monthlySubscription) {
+              const orderDate = typeof order.createdAt?.toDate === 'function' ? order.createdAt.toDate() : new Date();
+              const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit' }).formatToParts(orderDate);
+              const year = parts.find(part => part.type === 'year')?.value || String(orderDate.getFullYear());
+              const month = parts.find(part => part.type === 'month')?.value || String(orderDate.getMonth() + 1).padStart(2, '0');
+              const currentMonth = `${year}-${month}`;
+              const monthIndex = key => { const [y, m] = String(key || '').split('-').map(Number); return y && m ? y * 12 + m : -999999; };
+              if (lastMonthlyMonth !== currentMonth) {
+                monthlyStreak = monthIndex(lastMonthlyMonth) === monthIndex(currentMonth) - 1 ? monthlyStreak + 1 : 1;
+                lastMonthlyMonth = currentMonth;
+                if (monthlyStreak >= 5) {
+                  monthlyStreak = 0;
+                  freePackagesAvailable += 1;
+                  rewardMessages.push('استحق باقة مجانية بعد 5 شهور متتالية');
+                }
+              }
+            }
+            lastCompletedPackageGb = Number(order.packageGb || 0);
+          }
+
+          if (!order.isFreeRedemption) {
+            if (welcomeClaimSnap.exists()) {
+              const existingClaim = welcomeClaimSnap.data();
+              if (existingClaim.status !== 'used') {
+                transaction.update(welcomeClaimRef, {
+                  status: 'used', orderCode: order.orderCode,
+                  usedAt: fsSdk.serverTimestamp(), updatedAt: fsSdk.serverTimestamp()
+                });
+              }
+            } else {
+              transaction.set(welcomeClaimRef, {
+                phoneHash: order.phoneHash, orderCode: order.orderCode, status: 'used',
+                createdAt: fsSdk.serverTimestamp(), usedAt: fsSdk.serverTimestamp()
+              });
+            }
+          }
+          transaction.set(customerRef, {
+            welcomeDiscountUsed,
+            paidPackagesTowardFree,
+            monthlyStreak,
+            lastMonthlyMonth,
+            freePackagesAvailable,
+            lastCompletedPackageGb,
+            updatedAt: fsSdk.serverTimestamp()
+          }, { merge: true });
+          transaction.update(orderRef, {
+            status: 'completed',
+            completedAt: fsSdk.serverTimestamp(),
+            completedBy: auth.currentUser.uid,
+            rewardMessages,
+            updatedAt: fsSdk.serverTimestamp()
+          });
+          const publicRef = fsSdk.doc(firestore, 'storeOrderPublicStatus', order.orderCode);
+          transaction.update(publicRef, {
+            status: 'completed',
+            rewardSummary: { welcomeDiscountUsed, paidPackagesTowardFree, monthlyStreak, freePackagesAvailable, lastCompletedPackageGb },
+            updatedAt: fsSdk.serverTimestamp()
+          });
+        });
       }
     };
 

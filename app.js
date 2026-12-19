@@ -18,6 +18,10 @@ let activeFamilyFilter = 'all';
 let activeLineFilter = 'all';
 let profileUnsubscribe = null;
 let adminUsersCache = [];
+let storeOrdersUnsubscribe = null;
+let storeOrdersCache = [];
+let storeOrdersFilter = 'all';
+let storeOrderSeenIds = null;
 const ADMIN_EMAIL = 'do3aqqotp999@gmail.com';
 
 function uid() { return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`; }
@@ -224,6 +228,9 @@ function showAuthScreen() {
   document.getElementById('authScreen').classList.remove('hidden');
 }
 async function setAuthUser(user, showLogin = false) {
+  if (storeOrdersUnsubscribe) { storeOrdersUnsubscribe(); storeOrdersUnsubscribe = null; }
+  storeOrdersCache = [];
+  storeOrderSeenIds = null;
   if (cloudUnsubscribe) { cloudUnsubscribe(); cloudUnsubscribe = null; }
   if (profileUnsubscribe) { profileUnsubscribe(); profileUnsubscribe = null; }
   currentUser = user || null;
@@ -292,7 +299,8 @@ async function setAuthUser(user, showLogin = false) {
   return false;
 }
 function navigate(page) {
-  if (page === 'admin' && (!currentUser || (currentUser.email || '').toLowerCase() !== ADMIN_EMAIL)) return toast('لوحة الإدارة مخصصة لبريد المدير فقط.');
+  if (['admin','storeOrders'].includes(page) && (!currentUser || (currentUser.email || '').toLowerCase() !== ADMIN_EMAIL)) return toast('هذه الصفحة مخصصة لبريد المدير فقط.');
+  if (page === 'storeOrders' && !currentUser?.emailVerified) return toast('أكد بريد المدير أولًا لفتح طلبات المتجر.');
   document.querySelectorAll('.page').forEach(node => node.classList.add('hidden'));
   const target = document.getElementById(`page-${page}`);
   if (target) target.classList.remove('hidden');
@@ -943,7 +951,151 @@ function importData(event) {
 function updateAdminEntry(visible) {
   const row = document.getElementById('adminSettingRow');
   if (row) row.classList.toggle('hidden', !visible);
+  const storeRow = document.getElementById('storeOrdersSettingRow');
+  if (storeRow) storeRow.classList.toggle('hidden', !visible);
 }
+
+function openStoreOrders() {
+  if (!currentUser || (currentUser.email || '').toLowerCase() !== ADMIN_EMAIL) return toast('طلبات المتجر متاحة لحساب المدير فقط.');
+  if (!currentUser.emailVerified) return toast('أكد بريد المدير أولًا من إعدادات Firebase.');
+  navigate('storeOrders');
+  if (storeOrdersUnsubscribe) return renderStoreOrders();
+  if (!window.flexStoreAdmin?.watchOrders) {
+    document.getElementById('storeOrdersList').innerHTML = '<div class="empty-state"><h3>خدمة طلبات المتجر غير جاهزة</h3><p>تحقق من تحديث Firebase ورفع قواعد Firestore وStorage المرفقة.</p></div>';
+    return;
+  }
+  document.getElementById('storeOrdersList').innerHTML = '<div class="admin-loading">جارٍ تحميل الطلبات…</div>';
+  let firstSnapshot = true;
+  storeOrdersUnsubscribe = window.flexStoreAdmin.watchOrders(orders => {
+    const previousIds = storeOrderSeenIds || new Set();
+    const nextIds = new Set(orders.map(order => order.id));
+    if (!firstSnapshot) {
+      const newOrders = orders.filter(order => !previousIds.has(order.id));
+      newOrders.forEach(order => notifyNewStoreOrder(order));
+    }
+    firstSnapshot = false;
+    storeOrderSeenIds = nextIds;
+    storeOrdersCache = orders;
+    renderStoreOrders();
+  }, error => {
+    console.error('Store order listener failed', error);
+    document.getElementById('storeOrdersList').innerHTML = '<div class="empty-state"><h3>تعذر تحميل طلبات المتجر</h3><p>راجع قواعد Firestore وتأكيد بريد المدير واتصال الإنترنت.</p></div>';
+  });
+}
+
+function notifyNewStoreOrder(order) {
+  const message = `طلب جديد من ${order.customerName || 'عميل'} — ${order.packageGb || ''} جيجا`;
+  toast(message);
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try { new Notification('طلب جديد — Flexi Net Store', { body: message, icon: './icon-192.png', tag: `store-order-${order.id}` }); } catch (error) { console.warn('Browser notification failed', error); }
+  }
+}
+
+async function enableStoreOrderNotifications() {
+  if (!('Notification' in window)) return toast('المتصفح لا يدعم إشعارات سطح المكتب.');
+  try {
+    const permission = await Notification.requestPermission();
+    toast(permission === 'granted' ? 'تم تفعيل إشعارات الطلبات على هذا الجهاز.' : 'لم يتم السماح بالإشعارات. يمكنك تفعيلها من إعدادات المتصفح.');
+  } catch { toast('تعذر طلب إذن الإشعارات من المتصفح.'); }
+}
+
+function setStoreOrderFilter(filter) {
+  storeOrdersFilter = filter;
+  document.querySelectorAll('[data-store-filter]').forEach(button => button.classList.toggle('active', button.dataset.storeFilter === filter));
+  renderStoreOrders();
+}
+
+function storeOrderStatusText(status) {
+  return ({
+    pending_review: 'بانتظار مراجعة الدفع',
+    payment_verified: 'تم تأكيد الدفع — جاري التنفيذ',
+    completed: 'تم تنفيذ الطلب',
+    rejected: 'مرفوض'
+  })[status] || 'حالة غير معروفة';
+}
+
+function renderStoreOrders() {
+  const orders = storeOrdersCache || [];
+  const pending = orders.filter(order => order.status === 'pending_review').length;
+  const verified = orders.filter(order => order.status === 'payment_verified').length;
+  const completed = orders.filter(order => order.status === 'completed').length;
+  const pendingCount = document.getElementById('storePendingCount');
+  const verifiedCount = document.getElementById('storeVerifiedCount');
+  const completedCount = document.getElementById('storeCompletedCount');
+  const badge = document.getElementById('storeOrdersBadge');
+  if (pendingCount) pendingCount.textContent = pending;
+  if (verifiedCount) verifiedCount.textContent = verified;
+  if (completedCount) completedCount.textContent = completed;
+  if (badge) { badge.textContent = pending; badge.classList.toggle('hidden', pending === 0); }
+  const shown = storeOrdersFilter === 'all' ? orders : orders.filter(order => order.status === storeOrdersFilter);
+  const host = document.getElementById('storeOrdersList');
+  if (!host) return;
+  if (!shown.length) {
+    host.innerHTML = '<div class="empty-state"><h3>مفيش طلبات في القسم ده</h3><p>لما عميل يرسل طلب من Flexi Net Store هيظهر هنا تلقائيًا.</p></div>';
+    return;
+  }
+  host.innerHTML = shown.map(order => {
+    const method = order.paymentMethod === 'instapay' ? 'InstaPay' : order.paymentMethod === 'vodafone_cash' ? 'Vodafone Cash' : 'مكافأة مجانية';
+    const date = formatAdminDate(order.createdAt);
+    const discountText = Number(order.welcomeDiscount || 0) > 0 ? `<span class="store-order-discount">خصم ترحيبي ${money(order.welcomeDiscount)} — راجع أنه أول طلب مكتمل لهذا الرقم</span>` : '';
+    const freeText = order.isFreeRedemption ? '<span class="store-order-discount">طلب استخدام مكافأة مجانية — تحقق من رصيد المكافآت</span>' : '';
+    const monthlyText = order.monthlySubscription ? '<span class="store-order-monthly">طلب اشتراك شهري — يدخل في عرض 5 شهور متتالية بعد اكتمال الدفع والتنفيذ</span>' : '';
+    const receiptButton = order.receiptPath ? `<button class="btn btn-soft" type="button" onclick="viewStoreReceipt('${escapeHtml(order.id)}')">عرض الإيصال</button>` : '<span class="muted">لا يوجد إيصال مطلوب</span>';
+    let actions = '';
+    if (order.status === 'pending_review' && !order.isFreeRedemption) actions = `<button class="btn btn-primary" type="button" onclick="verifyStorePayment('${escapeHtml(order.id)}')">تأكيد وصول المبلغ</button><button class="btn btn-danger" type="button" onclick="rejectStoreOrder('${escapeHtml(order.id)}')">رفض الطلب</button>`;
+    else if (order.status === 'pending_review' && order.isFreeRedemption) actions = `<button class="btn btn-primary" type="button" onclick="completeStoreOrder('${escapeHtml(order.id)}')">اعتماد وتنفيذ المكافأة</button><button class="btn btn-danger" type="button" onclick="rejectStoreOrder('${escapeHtml(order.id)}')">رفض الطلب</button>`;
+    else if (order.status === 'payment_verified') actions = `<button class="btn btn-primary" type="button" onclick="completeStoreOrder('${escapeHtml(order.id)}')">تم التنفيذ</button><button class="btn btn-danger" type="button" onclick="rejectStoreOrder('${escapeHtml(order.id)}')">إلغاء الطلب</button>`;
+    return `<article class="store-order-card"><div class="store-order-top"><div><span class="store-order-code">#${escapeHtml(order.orderCode || order.id.slice(-8).toUpperCase())}</span><strong>${escapeHtml(order.customerName || 'بدون اسم')}</strong><small dir="ltr">${escapeHtml(order.customerPhone || '')}</small></div><span class="store-order-state state-${escapeHtml(order.status || 'pending_review')}">${storeOrderStatusText(order.status)}</span></div><div class="store-order-grid"><div><small>الباقة</small><b>${escapeHtml(order.packageGb)} GB</b></div><div><small>طريقة الدفع</small><b>${method}</b></div><div><small>المطلوب</small><b>${money(order.totalDue)}</b></div><div><small>وقت الطلب</small><b>${escapeHtml(date)}</b></div></div>${discountText}${freeText}${monthlyText}<div class="store-order-actions">${receiptButton}<a class="btn btn-soft" href="https://wa.me/2${encodeURIComponent(order.customerPhone || '')}" target="_blank" rel="noopener">مراسلة العميل</a>${actions}</div></article>`;
+  }).join('');
+}
+
+async function viewStoreReceipt(orderId) {
+  const order = storeOrdersCache.find(item => item.id === orderId);
+  if (!order?.receiptPath) return toast('لا يوجد إيصال مرفوع لهذا الطلب.');
+  try {
+    const url = await window.flexStoreAdmin.getReceiptUrl(order.receiptPath);
+    window.open(url, '_blank', 'noopener');
+  } catch (error) {
+    console.error('Receipt open failed', error);
+    toast('تعذر فتح الإيصال. تأكد من نشر قواعد Firebase Storage.');
+  }
+}
+
+async function verifyStorePayment(orderId) {
+  if (!window.flexStoreAdmin) return;
+  try {
+    await window.flexStoreAdmin.setPaymentVerified(orderId);
+    toast('تم تسجيل تأكيد وصول المبلغ. نفّذ الباقة ثم اضغط «تم التنفيذ».');
+  } catch (error) {
+    console.error(error);
+    toast(error?.message || 'تعذر تحديث الطلب.');
+  }
+}
+
+async function completeStoreOrder(orderId) {
+  if (!window.flexStoreAdmin) return;
+  try {
+    await window.flexStoreAdmin.completeOrder(orderId);
+    toast('تم تسجيل تنفيذ الطلب وتحديث مكافآت العميل.');
+  } catch (error) {
+    console.error(error);
+    toast(error?.message || 'تعذر اعتماد التنفيذ. راجع حالة الدفع والمكافآت.');
+  }
+}
+
+async function rejectStoreOrder(orderId) {
+  const order = storeOrdersCache.find(item => item.id === orderId);
+  if (!order) return;
+  if (!window.confirm(`تأكيد رفض الطلب ${order.orderCode || orderId.slice(-8)}؟`)) return;
+  try {
+    await window.flexStoreAdmin.rejectOrder(orderId);
+    toast('تم رفض الطلب وتحديث حالته للعميل.');
+  } catch (error) {
+    console.error(error);
+    toast(error?.message || 'تعذر رفض الطلب.');
+  }
+}
+
 function formatAdminDate(value) {
   if (!value) return '—';
   const date = typeof value?.toDate === 'function' ? value.toDate() : new Date(value);
@@ -1108,5 +1260,13 @@ document.addEventListener('click', event => {
 });
 window.addEventListener('DOMContentLoaded', () => { setFamilyFilters(); setLineFilters(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(error => console.warn('Service worker registration failed', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=23').catch(error => console.warn('Service worker registration failed', error)));
 }
+
+window.openStoreOrders = openStoreOrders;
+window.setStoreOrderFilter = setStoreOrderFilter;
+window.enableStoreOrderNotifications = enableStoreOrderNotifications;
+window.viewStoreReceipt = viewStoreReceipt;
+window.verifyStorePayment = verifyStorePayment;
+window.completeStoreOrder = completeStoreOrder;
+window.rejectStoreOrder = rejectStoreOrder;
