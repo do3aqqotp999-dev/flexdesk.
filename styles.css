@@ -57,3 +57,58 @@ body{background-color:#09091d}
 .member-edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.member-edit-grid .wide{grid-column:1/-1}.edit-price-preview{margin-top:14px}.confirm-backdrop{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:18px}.confirm-backdrop.show{display:flex}.confirm-card{width:min(390px,100%);padding:23px 20px 19px;border:1px solid rgba(190,160,255,.25);border-radius:25px;background:linear-gradient(145deg,#211845,#11102c);box-shadow:0 28px 90px rgba(0,0,0,.6);text-align:center;animation:rise .2s ease}.confirm-visual{width:61px;height:61px;margin:0 auto 13px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(145deg,#ff4a7d,#a71c66);box-shadow:0 8px 23px rgba(238,42,111,.3)}.confirm-visual svg{width:29px;height:29px;fill:none;stroke:#fff;stroke-width:1.8}.confirm-card h3{font-size:17px;margin:0 0 7px;color:#fff}.confirm-card p{font-size:11px;line-height:1.9;color:#c2b6df;margin:0 0 17px}.confirm-actions{display:grid;grid-template-columns:1fr 1.25fr;gap:9px}.btn-danger{background:linear-gradient(105deg,#c92462,#ff477d);color:#fff;box-shadow:0 7px 18px rgba(237,49,113,.22)}
 @media(max-width:520px){.welcome-hero{min-height:190px}.welcome-copy{width:70%}.welcome-mascot{width:43%;height:205px;left:-10px;bottom:-18px}.welcome h1{font-size:23px}.member-data-grid{grid-template-columns:repeat(2,1fr)}.detail-stats-grid{gap:7px}.detail-stat{padding:10px}.detail-stat strong{font-size:12px}.detail-page-head{gap:6px}.detail-back,.detail-edit-family{font-size:9px;padding:8px}.detail-hero-card{min-height:140px;padding:17px}.detail-hero-icon{width:62px;height:62px;left:14px;bottom:17px}.detail-hero-icon svg{width:32px;height:32px}.member-edit-grid{grid-template-columns:1fr 1fr}.member-edit-grid .wide{grid-column:1/-1}}
 @media(max-width:370px){.welcome-mascot{width:40%;height:185px}.welcome-copy{width:73%}.welcome h1{font-size:21px}.member-actions{gap:4px}.member-action{width:31px;height:31px}.detail-back,.detail-edit-family{font-size:8px}.member-data-chip strong{font-size:9px}}
+
+/* v14: customer search, dedicated unpaid invoices, and iPhone input sizing */
+.nav-inner{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+.nav-item{min-width:0;font-size:8px;white-space:nowrap}
+.nav-icon-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center}
+.nav-count{position:absolute;top:-7px;right:-9px;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:linear-gradient(135deg,#ff477d,#ed2c68);border:1.5px solid #17112f;color:#fff;font-size:8px;line-height:13px;font-weight:950;box-shadow:0 3px 9px rgba(255,54,122,.35)}
+.search-field{display:flex;align-items:center;gap:10px;margin:0 0 13px;padding:0 13px;min-height:52px;border-radius:16px;background:linear-gradient(145deg,#211a4b,#14122f);border:1px solid rgba(170,145,255,.24);box-shadow:0 8px 22px rgba(0,0,0,.18);color:#bfb1ed}
+.search-field>svg{width:20px;height:20px;flex:none;fill:none;stroke:#bca6ff;stroke-width:1.9}
+.search-field input{width:100%;min-width:0;height:50px;border:0!important;outline:0;background:transparent!important;color:#fff!important;font-size:16px!important;box-shadow:none!important;padding:0!important;direction:rtl;text-align:right}
+.search-field input::placeholder{color:#8980ad;opacity:1}
+.search-hint{flex:none;color:#bca6ff;font-size:9px;font-weight:900}
+.customer-name{font-size:12px!important;color:#fff!important;font-weight:950;line-height:1.4}
+.member-detail-identity strong{font-size:13px}
+.unpaid-total-pill{display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border-radius:99px;background:rgba(255,65,119,.13);border:1px solid rgba(255,93,142,.24);color:#ffb3ca;font-size:9px;font-weight:900;white-space:nowrap}
+.unpaid-total-pill svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
+.unpaid-total-pill b{font-size:13px;color:#fff}
+.unpaid-page-note{display:flex;align-items:center;gap:9px;padding:12px 14px;margin-bottom:13px;border:1px solid rgba(154,126,255,.18);border-radius:15px;background:linear-gradient(110deg,rgba(111,63,221,.16),rgba(31,137,219,.1));color:#c9c0e9;font-size:10px;line-height:1.7}
+.unpaid-page-note svg{width:18px;height:18px;flex:none;fill:none;stroke:#c8a7ff;stroke-width:1.8}
+.unpaid-invoices-list{display:grid;gap:11px}
+.unpaid-invoice-card{padding:14px;border-radius:19px;background:linear-gradient(145deg,#211a4d,#13112f);border:1px solid rgba(174,145,255,.2);box-shadow:0 10px 25px rgba(0,0,0,.2)}
+.unpaid-invoice-head{display:flex;align-items:center;gap:10px;min-width:0}
+.unpaid-invoice-icon{width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:14px;background:linear-gradient(145deg,#f25b83,#ab2d86);color:#fff;box-shadow:0 6px 18px rgba(236,58,123,.2)}
+.unpaid-invoice-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8}
+.unpaid-invoice-identity{min-width:0;flex:1;display:grid;gap:2px}
+.unpaid-invoice-identity strong{color:#fff;font-size:12px;font-weight:950;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.unpaid-invoice-identity>span{color:#e0d9f5;direction:ltr;text-align:right;font-size:12px;font-weight:900}
+.unpaid-invoice-identity small{color:#a99fcb;font-size:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.unpaid-invoice-identity small b{color:#c8bbf4;font-weight:900}
+.unpaid-pill{flex:none;padding:6px 8px;border-radius:9px;background:rgba(255,62,119,.15);color:#ff9eb9;border:1px solid rgba(255,83,135,.18);font-size:8px;font-weight:900}
+.unpaid-invoice-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+.unpaid-invoice-meta span{padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.055);color:#cfc5ed;font-size:8px;font-weight:800}
+.unpaid-invoice-actions{display:flex;gap:8px;margin-top:12px}
+.unpaid-invoice-actions .btn{flex:1;min-height:40px;font-size:10px;padding:9px 10px}
+.btn-paid{background:linear-gradient(110deg,#08a985,#16bd91);color:#fff;box-shadow:0 7px 16px rgba(10,190,145,.18)}
+.btn-paid svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2}
+.unpaid-empty{background:linear-gradient(145deg,#211a4d,#13112f);border-color:rgba(174,145,255,.2);color:#fff}
+.unpaid-empty h3{color:#fff}
+.unpaid-empty p{color:#bdb2df}
+.unpaid-empty svg{stroke:#69e2bb}
+@media(max-width:760px){
+  .nav-inner{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+  .nav-item{font-size:7.5px;padding:6px 1px;gap:3px}
+  .nav-item svg{width:18px;height:18px}
+  .nav-count{min-width:15px;height:15px;font-size:7px;line-height:12px}
+  input,select,textarea{font-size:16px!important}
+  .field input,.field select,.member-fields .field input,.member-fields .field select,.input-wrap input{font-size:16px!important;min-height:44px}
+  .search-field{min-height:52px}
+  .search-field input{font-size:16px!important}
+  .unpaid-invoice-card{padding:12px}
+}
+@media(max-width:370px){
+  .nav-item{font-size:7px}
+  .unpaid-pill{font-size:7px;padding:5px 6px}
+  .unpaid-invoice-actions .btn{font-size:9px;padding-inline:7px}
+}

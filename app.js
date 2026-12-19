@@ -13,6 +13,7 @@ let currentUser = null;
 let activeFamilyId = null;
 let editingMemberContext = null;
 let pendingConfirmAction = null;
+let activeFamilyFilter = 'all';
 
 function uid() { return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`; }
 function num(value) { const result = Number(value); return Number.isFinite(result) ? result : 0; }
@@ -30,7 +31,7 @@ function profit(member) {
 }
 function normalizeMember(member) {
   return {
-    id: member.id || uid(), number: String(member.number || ''), gigs: String(member.gigs ?? ''),
+    id: member.id || uid(), customerName: String(member.customerName || ''), number: String(member.number || ''), gigs: String(member.gigs ?? ''),
     saleOverride: member.saleOverride ?? (Object.prototype.hasOwnProperty.call(SALE_PRICES, num(member.gigs)) ? '' : (member.sale ?? '')),
     discountEnabled: Boolean(member.discountEnabled), discount: String(member.discount ?? '0'),
     invoicePaid: Boolean(member.invoicePaid), cycleDay: String(member.cycleDay || '1')
@@ -162,7 +163,7 @@ async function save() {
     toast('تم الحفظ على الجهاز، لكن لم نتمكن من المزامنة السحابية.');
   }
 }
-function allMembers() { return data.families.flatMap(f => f.members.map(m => ({ ...m, familyName:f.name, familyId:f.id }))); }
+function allMembers() { return data.families.flatMap(f => f.members.map(m => ({ ...m, familyName:f.name, familyId:f.id, personalNumber:f.personalNumber, personalCycleDay:f.personalCycleDay }))); }
 function showWelcomeScreen() {
   document.getElementById('appRoot').classList.add('hidden');
   document.getElementById('authScreen').classList.add('hidden');
@@ -237,21 +238,33 @@ function render() {
   document.getElementById('recentFamilies').innerHTML = data.families.length
     ? data.families.slice(-3).reverse().map(f => `<div class="activity-empty family-activity"><div class="family-icon"><svg><use href="#i-phone"/></svg></div><div style="flex:1;min-width:0"><div class="family-number-title" dir="ltr">${escapeHtml(f.personalNumber || 'رقم غير محدد')}</div><div class="family-meta">${f.members.length} خطوط · دورة يوم ${escapeHtml(f.personalCycleDay || 'غير محدد')}</div></div><button class="textbtn" onclick="openFamilyDetails('${f.id}')">فتح التفاصيل</button></div>`).join('')
     : `<div class="activity-empty">لسه مفيش عائلات. اضغط على «إضافة عيلة جديدة» للبدء.</div>`;
-  document.getElementById('familiesList').innerHTML = renderFamilies('all');
+  document.getElementById('familiesList').innerHTML = renderFamilies(activeFamilyFilter);
+  const unpaidHost = document.getElementById('unpaidInvoicesList');
+  if (unpaidHost) unpaidHost.innerHTML = renderUnpaidInvoices();
+  const unpaidNavCount = document.getElementById('unpaidNavCount');
+  if (unpaidNavCount) { unpaidNavCount.textContent = unpaid; unpaidNavCount.classList.toggle('hidden', unpaid === 0); }
+  const unpaidPageCount = document.getElementById('unpaidPageCount');
+  if (unpaidPageCount) unpaidPageCount.textContent = unpaid;
   if (activeFamilyId && !document.getElementById('page-family-details').classList.contains('hidden')) renderFamilyDetails();
   document.getElementById('financeRows').innerHTML = members.length ? members.map(m => {
     const sale = salePrice(m), profitValue = profit(m);
-    return `<tr><td dir="ltr">${escapeHtml(m.number)}</td><td>${escapeHtml(m.gigs)} GB</td><td>${money(wholesale(m.gigs))}</td><td>${sale == null ? 'غير محدد' : money(sale)}</td><td>${money(discountValue(m))}</td><td style="color:${profitValue == null ? 'var(--orange)' : profitValue >= 0 ? 'var(--green)' : 'var(--red)'}">${profitValue == null ? 'أدخل سعر البيع' : money(profitValue)}</td></tr>`;
-  }).join('') : `<tr><td colspan="6" class="muted">لا توجد بيانات حتى الآن</td></tr>`;
+    return `<tr><td>${escapeHtml(m.customerName || '—')}</td><td dir="ltr">${escapeHtml(m.number)}</td><td>${escapeHtml(m.gigs)} GB</td><td>${money(wholesale(m.gigs))}</td><td>${sale == null ? 'غير محدد' : money(sale)}</td><td>${money(discountValue(m))}</td><td style="color:${profitValue == null ? 'var(--orange)' : profitValue >= 0 ? 'var(--green)' : 'var(--red)'}">${profitValue == null ? 'أدخل سعر البيع' : money(profitValue)}</td></tr>`;
+  }).join('') : `<tr><td colspan="7" class="muted">لا توجد بيانات حتى الآن</td></tr>`;
   if (unknownPriceCount) {
-    document.getElementById('financeRows').insertAdjacentHTML('beforeend', `<tr><td colspan="6" class="muted">تنبيه: ${unknownPriceCount} رقم بسعة غير موجودة في جدول البيع ويحتاج سعر بيع يدوي.</td></tr>`);
+    document.getElementById('financeRows').insertAdjacentHTML('beforeend', `<tr><td colspan="7" class="muted">تنبيه: ${unknownPriceCount} رقم بسعة غير موجودة في جدول البيع ويحتاج سعر بيع يدوي.</td></tr>`);
   }
 }
-function renderFamilies(filter) {
+function renderFamilies(filter = activeFamilyFilter) {
   let families = data.families.slice();
+  const query = (document.getElementById('familySearch')?.value || '').trim().toLocaleLowerCase();
   if (filter === 'unpaid') families = families.filter(f => f.members.some(m => !m.invoicePaid));
   if (filter === 'discount') families = families.filter(f => f.members.some(m => m.discountEnabled && num(m.discount) > 0));
-  if (!families.length) return emptyState('مفيش عائلات هنا', 'أضف عيلة واحدة، وسجّل رقمك الشخصي وأرقام العملاء بداخلها.');
+  if (query) families = families.filter(f => {
+    const familyFields = [f.personalNumber, f.personalCycleDay].join(' ').toLocaleLowerCase();
+    const memberMatch = f.members.some(m => [m.customerName, m.number, m.gigs].join(' ').toLocaleLowerCase().includes(query));
+    return familyFields.includes(query) || memberMatch;
+  });
+  if (!families.length) return query ? `<div class="empty-state"><svg><use href="#i-search"/></svg><h3>مفيش نتائج مطابقة</h3><p>جرّب البحث باسم العميل أو رقم الهاتف أو رقمك الأساسي.</p></div>` : emptyState('مفيش عائلات هنا', 'أضف عيلة واحدة، وسجّل رقمك الشخصي وأرقام العملاء بداخلها.');
   return families.map((f, index) => {
     const total = f.members.reduce((s,m) => s + (profit(m) ?? 0), 0);
     const unpaid = f.members.filter(m => !m.invoicePaid).length;
@@ -269,6 +282,39 @@ function renderFamilies(filter) {
       <div class="family-footer"><div class="family-summary"><span>صافي المكسب<strong>${money(total)}</strong></span><span>فواتير مستحقة<strong>${unpaid}</strong></span><span>الخصومات<strong>${money(discount)}</strong></span></div></div>
     </article>`;
   }).join('');
+}
+
+function renderUnpaidInvoices() {
+  const unpaidMembers = allMembers().filter(member => !member.invoicePaid);
+  if (!unpaidMembers.length) return `<div class="empty-state unpaid-empty"><svg><use href="#i-check"/></svg><h3>مفيش فواتير مستحقة</h3><p>كل فواتير العملاء مسددة حاليًا.</p></div>`;
+  return unpaidMembers.map(member => {
+    const sale = salePrice(member);
+    const gain = profit(member);
+    return `<article class="unpaid-invoice-card">
+      <div class="unpaid-invoice-head">
+        <span class="unpaid-invoice-icon"><svg><use href="#i-file"/></svg></span>
+        <div class="unpaid-invoice-identity"><strong>${escapeHtml(member.customerName || 'عميل بدون اسم')}</strong><span dir="ltr">${escapeHtml(member.number)}</span><small>رقمك الأساسي: <b dir="ltr">${escapeHtml(member.personalNumber || 'غير محدد')}</b></small></div>
+        <span class="unpaid-pill">غير مدفوعة</span>
+      </div>
+      <div class="unpaid-invoice-meta"><span>${escapeHtml(member.gigs)} جيجا</span><span>دورة يوم ${escapeHtml(member.cycleDay || '1')}</span><span>المطلوب: ${sale == null ? 'سعر البيع غير محدد' : money(sale - discountValue(member))}</span></div>
+      <div class="unpaid-invoice-actions">
+        <button class="btn btn-soft" type="button" onclick="openFamilyDetails('${member.familyId}')">عرض العيلة</button>
+        <button class="btn btn-paid" type="button" onclick="markInvoicePaid('${member.familyId}','${member.id}')"><svg><use href="#i-check"/></svg> تسجيل الدفع</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+async function markInvoicePaid(familyId, memberId) {
+  const family = data.families.find(item => item.id === familyId);
+  const member = family?.members.find(item => item.id === memberId);
+  if (!member || member.invoicePaid) return;
+  member.invoicePaid = true;
+  await save();
+  toast('تم تسجيل سداد الفاتورة');
+}
+function applyFamilySearch() {
+  const host = document.getElementById('familiesList');
+  if (host) host.innerHTML = renderFamilies(activeFamilyFilter);
 }
 
 function openFamilyDetails(familyId) {
@@ -296,7 +342,7 @@ function renderFamilyDetails() {
     return `<article class="member-detail-card member-tone-${index % 4}">
       <div class="member-detail-top">
        <div class="member-device-icon"><svg><use href="#i-phone"/></svg></div>
-       <div class="member-detail-identity"><span>رقم العميل ${index + 1}</span><strong dir="ltr">${escapeHtml(member.number)}</strong></div>
+       <div class="member-detail-identity"><span class="customer-name">${escapeHtml(member.customerName || `العميل ${index + 1}`)}</span><strong dir="ltr">${escapeHtml(member.number)}</strong></div>
        <div class="member-actions">
         <button class="member-action edit" type="button" title="تعديل الرقم" aria-label="تعديل الرقم ${escapeHtml(member.number)}" onclick="editMember('${family.id}','${member.id}')"><svg><use href="#i-edit"/></svg></button>
         <button class="member-action delete" type="button" title="حذف الرقم" aria-label="حذف الرقم ${escapeHtml(member.number)}" onclick="requestDeleteMember('${family.id}','${member.id}')"><svg><use href="#i-trash"/></svg></button>
@@ -390,6 +436,7 @@ function editMember(familyId, memberId) {
   const member = family?.members.find(item => item.id === memberId);
   if (!family || !member) return toast('الرقم غير موجود');
   editingMemberContext = { familyId, memberId };
+  document.getElementById('editMemberName').value = member.customerName || '';
   document.getElementById('editMemberNumber').value = member.number || '';
   document.getElementById('editMemberGigs').value = member.gigs || '';
   document.getElementById('editMemberCycle').value = member.cycleDay || '1';
@@ -435,6 +482,7 @@ async function saveMemberEdit(event) {
   const known = Object.prototype.hasOwnProperty.call(SALE_PRICES, num(gigs));
   if (!known && saleInput === '') return toast(`أدخل سعر البيع اليدوي لباقة ${gigs} جيجا`);
   Object.assign(member, {
+    customerName: document.getElementById('editMemberName').value.trim(),
     number, gigs, saleOverride: known ? '' : saleInput,
     discountEnabled, discount: discountEnabled ? (document.getElementById('editMemberDiscount').value || '0') : '0',
     invoicePaid: document.getElementById('editMemberInvoice').value === 'yes',
@@ -451,11 +499,14 @@ function setFamilyFilters() {
     button.addEventListener('click', () => {
       document.querySelectorAll('#familyFilters .filter').forEach(item => item.classList.remove('active'));
       button.classList.add('active');
-      document.getElementById('familiesList').innerHTML = renderFamilies(button.dataset.filter);
+      activeFamilyFilter = button.dataset.filter;
+      document.getElementById('familiesList').innerHTML = renderFamilies(activeFamilyFilter);
     });
   });
+  document.getElementById('familySearch')?.addEventListener('input', applyFamilySearch);
 }
 function memberEntryMarkup(index, member={}) {
+  const customerName = escapeHtml(member.customerName || '');
   const number = escapeHtml(member.number || '');
   const gigs = escapeHtml(member.gigs || '');
   const saleOverride = escapeHtml(member.saleOverride || '');
@@ -466,7 +517,8 @@ function memberEntryMarkup(index, member={}) {
   return `<div class="member-entry" data-member-entry data-member-id="${escapeHtml(member.id || '')}">
     <div class="member-entry-head"><strong>رقم العميل ${index + 1}</strong>${index > 0 ? `<button class="remove-member" type="button" onclick="removeMemberRow(this)">حذف الرقم</button>` : ''}</div>
     <div class="member-fields">
-      <div class="field"><label>رقم العميل</label><input data-field="number" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" value="${number}"></div>
+      <div class="field"><label>اسم العميل</label><input data-field="customerName" type="text" autocomplete="name" placeholder="اسم العميل" value="${customerName}"></div>
+      <div class="field"><label>رقم العميل</label><input data-field="number" type="tel" inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx" value="${number}"></div>
       <div class="field"><label>عدد الجيجا</label><input data-field="gigs" type="number" min="1" step="1" inputmode="numeric" placeholder="مثال: 30" value="${gigs}" oninput="updateFamilyPreviews()"></div>
       <div class="field"><label>هل يوجد خصم؟</label><select data-field="discountEnabled" onchange="toggleDiscountField(this);updateFamilyPreviews()"><option value="no" ${discountEnabled?'':'selected'}>مفيش خصم</option><option value="yes" ${discountEnabled?'selected':''}>فيه خصم</option></select></div>
       <div class="field ${discountEnabled?'':'hidden'}" data-discount-field><label>قيمة الخصم بالجنيه</label><input data-field="discount" type="number" min="0" step="0.01" inputmode="decimal" value="${discount}" oninput="updateFamilyPreviews()"></div>
@@ -551,13 +603,14 @@ function saveFamilyWizard(event) {
     const get = key => row.querySelector(`[data-field="${key}"]`)?.value ?? '';
     const number = get('number').trim();
     const gigs = get('gigs').trim();
-    if (!number && !gigs) continue;
+    const customerName = get('customerName').trim();
+    if (!number && !gigs && !customerName) continue;
     if (!number || !gigs || num(gigs) <= 0) return toast('أكمل رقم العميل وعدد الجيجا لكل رقم');
     const discountEnabled = get('discountEnabled') === 'yes';
     const saleOverride = get('saleOverride').trim();
     if (!Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) && saleOverride === '') return toast(`أدخل سعر البيع اليدوي لباقة ${gigs} جيجا`);
     members.push({
-      id: row.dataset.memberId || uid(), number, gigs, saleOverride: Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) ? '' : saleOverride,
+      id: row.dataset.memberId || uid(), customerName, number, gigs, saleOverride: Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) ? '' : saleOverride,
       discountEnabled, discount: discountEnabled ? (get('discount') || '0') : '0',
       invoicePaid: get('invoicePaid') === 'yes', cycleDay: get('cycleDay') || '1'
     });
@@ -613,6 +666,8 @@ window.showWelcomeScreen = showWelcomeScreen;
 window.showAuthScreen = showAuthScreen;
 window.setAuthUser = setAuthUser;
 window.navigate = navigate;
+window.markInvoicePaid = markInvoicePaid;
+window.applyFamilySearch = applyFamilySearch;
 window.openFamilyWizard = openFamilyWizard;
 window.editFamily = editFamily;
 window.openFamilyDetails = openFamilyDetails;
