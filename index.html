@@ -12,9 +12,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <title>FlexDesk — إدارة WE Flex</title>
-  <link rel="stylesheet" href="./styles.css?v=20">
+  <link rel="stylesheet" href="./styles.css?v=21">
   <script src="./firebase-config.js?v=17"></script>
-  <script defer src="./app.js?v=20"></script>
+  <script defer src="./app.js?v=21"></script>
   <script type="module" src="./auth.js?v=19"></script>
 </head>
 <body>
@@ -105,10 +105,26 @@
     <div class="stat"><div class="stat-top"><span class="stat-label">صافي المكسب</span><span class="stat-icon i-green"><svg><use href="#i-chart"/></svg></span></div><div class="stat-value" id="stat-profit">0 ج</div><div class="stat-sub">بعد الخصومات</div></div>
     <div class="stat"><div class="stat-top"><span class="stat-label">فواتير مستحقة</span><span class="stat-icon i-orange"><svg><use href="#i-file"/></svg></span></div><div class="stat-value" id="stat-unpaid">0</div><div class="stat-sub">رقم لم تُدفع فاتورته</div></div>
    </div>
-   <div class="home-actions"><button class="add-family-hero" onclick="openFamilyWizard()"><span class="hero-icon"><svg><use href="#i-plus"/></svg></span><span><strong>إضافة عيلة جديدة</strong><small>رقمك الشخصي وحتى 6 أرقام للعملاء</small></span><b>←</b></button></div>
-   <div class="panel recent-panel"><div class="panel-title"><h3>آخر العائلات</h3><button class="textbtn" onclick="navigate('families')">عرض الكل</button></div><div id="recentFamilies"></div></div>
+   <div class="home-actions home-quick-actions">
+    <button class="add-family-hero" onclick="openFamilyWizard()"><span class="hero-icon"><svg><use href="#i-users"/></svg></span><span><strong>إضافة عيلة جديدة</strong><small>إنشاء عيلة وإضافة أرقامها</small></span><b>←</b></button>
+    <button class="add-line-hero" onclick="openNewLineModal(true)"><span class="hero-icon"><svg><use href="#i-phone"/></svg></span><span><strong>إضافة خط جديد</strong><small>اختار العيلة وسجّل رقم العميل</small></span><b>←</b></button>
+   </div>
+   <div class="panel recent-panel"><div class="panel-title"><h3>آخر الخطوط المضافة</h3><button class="textbtn" onclick="navigate('lines')">عرض الكل</button></div><div id="recentLines"></div></div>
   </section>
   <section class="page hidden" id="page-families"><div class="pagebar"><div><h1>العائلات</h1><p>ابحث برقم العميل أو اسمه أو رقمك الأساسي</p></div><button class="btn btn-primary" onclick="openFamilyWizard()"><svg><use href="#i-plus"/></svg>إضافة عيلة</button></div><label class="search-field" for="familySearch"><svg><use href="#i-search"/></svg><input id="familySearch" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="ابحث باسم العميل أو رقم الهاتف..."><span class="search-hint">بحث</span></label><div class="filters" id="familyFilters"><button class="filter active" data-filter="all">الكل</button><button class="filter" data-filter="unpaid">عائلات لديها مستحقات</button><button class="filter" data-filter="discount">عليها خصم</button></div><div class="family-list" id="familiesList"></div></section>
+  <section class="page hidden" id="page-lines">
+   <div class="pagebar lines-pagebar"><div><h1>الأرقام والخطوط</h1><p>كل أرقام العملاء والعائلات وحالة الفواتير في مكان واحد</p></div><button class="btn btn-primary" type="button" onclick="openNewLineModal()"><svg><use href="#i-plus"/></svg> إضافة خط</button></div>
+   <div class="lines-summary-grid">
+    <div class="lines-summary-card lines-total"><span>إجمالي الخطوط</span><strong id="linesTotalCount">0</strong></div>
+    <div class="lines-summary-card lines-paid"><span>فواتير مدفوعة</span><strong id="linesPaidCount">0</strong></div>
+    <div class="lines-summary-card lines-unpaid"><span>فواتير مستحقة</span><strong id="linesUnpaidCount">0</strong></div>
+    <div class="lines-summary-card lines-profit"><span>إجمالي المكسب</span><strong id="linesProfitTotal">0 ج</strong></div>
+   </div>
+   <label class="search-field lines-search-field" for="lineSearch"><svg><use href="#i-search"/></svg><input id="lineSearch" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="ابحث برقم الخط أو اسم العميل أو العيلة..."><span class="search-hint">بحث</span></label>
+   <div class="filters lines-filters" id="lineFilters"><button class="filter active" data-line-filter="all">الكل</button><button class="filter" data-line-filter="unpaid">غير مدفوعة</button><button class="filter" data-line-filter="paid">مدفوعة</button><button class="filter" data-line-filter="discount">عليها خصم</button></div>
+   <div class="lines-results-head"><strong>قائمة الخطوط</strong><span id="linesResultsCount">0 خط</span></div>
+   <div class="lines-list" id="linesList"></div>
+  </section>
   <section class="page hidden" id="page-unpaid"><div class="pagebar"><div><h1>الفواتير المستحقة</h1><p>كل أرقام العملاء التي لم تُسدد فواتيرها</p></div><span class="unpaid-total-pill"><svg><use href="#i-receipt"/></svg><b id="unpaidPageCount">0</b> فاتورة</span></div><div class="unpaid-page-note"><svg><use href="#i-sparkles"/></svg><span>هنا هتلاقي المستحقات فقط، وتقدر تسجل الدفع بضغطة واحدة.</span></div><div class="unpaid-invoices-list" id="unpaidInvoicesList"></div></section>
   <section class="page hidden" id="page-family-details">
    <div id="familyDetailsContent"></div>
@@ -124,7 +140,7 @@
     <p class="admin-footnote">القائمة تعرض الحسابات التي سجلت الدخول إلى FlexDesk بعد تفعيل سجل المستخدمين. الحساب المحظور لا يستطيع الوصول لبيانات التطبيق، حتى لو ظل حسابه موجودًا في Firebase Authentication.</p>
   </section>
  </main>
- <nav class="bottom-nav"><div class="nav-inner"><button class="nav-item active" data-page="home" onclick="navigate('home')"><svg><use href="#i-home"/></svg>الرئيسية</button><button class="nav-item" data-page="families" onclick="navigate('families')"><svg><use href="#i-users"/></svg>العائلات</button><button class="nav-item unpaid-nav-item" data-page="unpaid" onclick="navigate('unpaid')"><span class="nav-icon-wrap"><svg><use href="#i-receipt"/></svg><b class="nav-count" id="unpaidNavCount">0</b></span>المستحقات</button><button class="nav-item" data-page="finance" onclick="navigate('finance')"><svg><use href="#i-wallet"/></svg>الحسابات</button><button class="nav-item" data-page="settings" onclick="navigate('settings')"><svg><use href="#i-settings"/></svg>الإعدادات</button></div></nav>
+ <nav class="bottom-nav"><div class="nav-inner nav-inner-six"><button class="nav-item active" data-page="home" onclick="navigate('home')"><svg><use href="#i-home"/></svg>الرئيسية</button><button class="nav-item" data-page="families" onclick="navigate('families')"><svg><use href="#i-users"/></svg>العائلات</button><button class="nav-item" data-page="lines" onclick="navigate('lines')"><svg><use href="#i-phone"/></svg>الأرقام</button><button class="nav-item unpaid-nav-item" data-page="unpaid" onclick="navigate('unpaid')"><span class="nav-icon-wrap"><svg><use href="#i-receipt"/></svg><b class="nav-count" id="unpaidNavCount">0</b></span>المستحقات</button><button class="nav-item" data-page="finance" onclick="navigate('finance')"><svg><use href="#i-wallet"/></svg>الحسابات</button><button class="nav-item" data-page="settings" onclick="navigate('settings')"><svg><use href="#i-settings"/></svg>الإعدادات</button></div></nav>
 </div>
 
 <div class="modal-backdrop" id="familyBackdrop" onclick="if(event.target===this)closeFamilyWizard()"><div class="modal family-modal"><div class="modal-head"><div><h3 id="familyModalTitle">إضافة عيلة جديدة</h3><p class="modal-subtitle">أدخل رقم خطك الأساسي ودورة باقته، ثم أرقام العملاء</p></div><button class="close" type="button" onclick="closeFamilyWizard()">×</button></div><form id="familyForm" onsubmit="saveFamilyWizard(event)"><div class="family-base-fields"><div class="field"><label for="personalNumber">رقم خطك الأساسي</label><input id="personalNumber" name="personalNumber" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" required></div><div class="field"><label for="personalCycleDay">دورة باقة خطك الأساسي</label><select id="personalCycleDay" name="personalCycleDay" required><option value="">اختار يوم الباقة</option><option value="1">يوم 1</option><option value="16">يوم 16</option></select></div></div><div class="members-heading"><div><strong>أرقام العملاء</strong><small>تقدر تضيف حتى 6 أرقام في العيلة</small></div><span id="memberCountBadge">0 / 6</span></div><div id="familyMembersEditor" class="family-members-editor"></div><button class="btn btn-add-member" id="addMemberRowButton" type="button" onclick="addMemberRow()"><svg><use href="#i-plus"/></svg>إضافة رقم للعميل</button><div class="form-actions"><button class="btn btn-primary" type="submit">حفظ العيلة</button><button class="btn btn-soft" type="button" onclick="closeFamilyWizard()">إلغاء</button></div></form></div></div>
@@ -135,6 +151,7 @@
    <div class="member-edit-grid">
     <div class="field wide"><label for="editMemberName">اسم العميل</label><input id="editMemberName" type="text" autocomplete="name" placeholder="اسم العميل"></div>
     <div class="field wide"><label for="editMemberNumber">رقم العميل</label><input id="editMemberNumber" type="tel" inputmode="tel" required placeholder="01xxxxxxxxx"></div>
+    <div class="field wide hidden" id="editMemberFamilyWrap"><label for="editMemberFamily">اختار العيلة التابع لها الخط</label><select id="editMemberFamily"><option value="">اختار العيلة</option></select><small class="field-help">تقدر تضيف الخط لأي عيلة فيها مكان، بحد أقصى 6 أرقام عملاء.</small></div>
     <div class="field"><label for="editMemberGigs">عدد الجيجا</label><input id="editMemberGigs" type="number" min="1" step="1" required inputmode="numeric" oninput="updateMemberEditPreview()"></div>
     <div class="field"><label for="editMemberCycle">دورة الباقة</label><select id="editMemberCycle"><option value="1">يوم 1</option><option value="16">يوم 16</option></select></div>
     <div class="field"><label for="editMemberDiscountEnabled">هل يوجد خصم؟</label><select id="editMemberDiscountEnabled" onchange="toggleMemberEditDiscount();updateMemberEditPreview()"><option value="no">مفيش خصم</option><option value="yes">فيه خصم</option></select></div>

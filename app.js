@@ -14,6 +14,7 @@ let activeFamilyId = null;
 let editingMemberContext = null;
 let pendingConfirmAction = null;
 let activeFamilyFilter = 'all';
+let activeLineFilter = 'all';
 let profileUnsubscribe = null;
 let adminUsersCache = [];
 const ADMIN_EMAIL = 'do3aqqotp999@gmail.com';
@@ -316,10 +317,12 @@ function render() {
   document.getElementById('fin-sales').textContent = money(netSales);
   document.getElementById('fin-wholesale').textContent = money(totalWholesale);
   document.getElementById('fin-discounts').textContent = money(discounts);
-  document.getElementById('recentFamilies').innerHTML = data.families.length
-    ? data.families.slice(-3).reverse().map(f => `<div class="activity-empty family-activity"><div class="family-icon"><svg><use href="#i-phone"/></svg></div><div style="flex:1;min-width:0"><div class="family-number-title" dir="ltr">${escapeHtml(f.personalNumber || 'رقم غير محدد')}</div><div class="family-meta">${f.members.length} خطوط · دورة يوم ${escapeHtml(f.personalCycleDay || 'غير محدد')}</div></div><button class="textbtn" onclick="openFamilyDetails('${f.id}')">فتح التفاصيل</button></div>`).join('')
-    : `<div class="activity-empty">لسه مفيش عائلات. اضغط على «إضافة عيلة جديدة» للبدء.</div>`;
+  const recentLinesHost = document.getElementById('recentLines');
+  if (recentLinesHost) recentLinesHost.innerHTML = renderRecentLines();
   document.getElementById('familiesList').innerHTML = renderFamilies(activeFamilyFilter);
+  const linesHost = document.getElementById('linesList');
+  if (linesHost) linesHost.innerHTML = renderLines(activeLineFilter);
+  updateLinesSummary(members);
   const unpaidHost = document.getElementById('unpaidInvoicesList');
   if (unpaidHost) unpaidHost.innerHTML = renderUnpaidInvoices();
   const unpaidNavCount = document.getElementById('unpaidNavCount');
@@ -392,6 +395,102 @@ function renderFamilies(filter = activeFamilyFilter) {
       <div class="family-footer"><div class="family-summary"><span>صافي المكسب<strong>${money(total)}</strong></span><span>فواتير مستحقة<strong>${unpaid}</strong></span><span>الخصومات<strong>${money(discount)}</strong></span></div><button class="family-add-line" type="button" onclick="addMemberToFamily('${f.id}')" ${f.members.length >= 6 ? 'disabled title="العيلة وصلت للحد الأقصى"' : ''}><svg><use href="#i-plus"/></svg> إضافة خط جديد</button></div>
     </article>`;
   }).join('');
+}
+
+function lineRecords() {
+  return data.families.flatMap(family => family.members.map(member => ({
+    ...member,
+    familyId: family.id,
+    familyNumber: family.personalNumber || family.name || 'عيلة بدون رقم',
+    familyCycleDay: family.personalCycleDay || '—',
+    familyMemberCount: family.members.length
+  })));
+}
+function updateLinesSummary(members = allMembers()) {
+  const paidCount = members.filter(member => member.invoicePaid).length;
+  const unpaidCount = members.length - paidCount;
+  const totalGain = members.reduce((sum, member) => sum + (profit(member) ?? 0), 0);
+  const values = {
+    linesTotalCount: members.length,
+    linesPaidCount: paidCount,
+    linesUnpaidCount: unpaidCount,
+    linesProfitTotal: money(totalGain)
+  };
+  Object.entries(values).forEach(([id, value]) => {
+    const node = document.getElementById(id);
+    if (node) node.textContent = value;
+  });
+}
+function renderRecentLines() {
+  const records = lineRecords().reverse().slice(0, 4);
+  if (!records.length) return `<div class="lines-empty-mini">لسه مفيش خطوط مضافة. استخدم «إضافة خط جديد» للبدء.</div>`;
+  return records.map(member => {
+    const gain = profit(member);
+    return `<article class="recent-line-row">
+      <div class="recent-line-number"><strong dir="ltr">${escapeHtml(member.number)}</strong><small>${escapeHtml(member.customerName || 'عميل بدون اسم')} · عيلة ${escapeHtml(member.familyNumber)}</small></div>
+      <span class="recent-line-count">${member.familyMemberCount} أرقام</span>
+      <strong class="recent-line-profit">${gain == null ? '—' : money(gain)}</strong>
+      <span class="status ${member.invoicePaid ? 'paid' : 'unpaid'}">${member.invoicePaid ? 'مدفوعة' : 'غير مدفوعة'}</span>
+    </article>`;
+  }).join('');
+}
+function renderLines(filter = activeLineFilter) {
+  const query = (document.getElementById('lineSearch')?.value || '').trim().toLocaleLowerCase();
+  let records = lineRecords().reverse();
+  if (filter === 'paid') records = records.filter(member => member.invoicePaid);
+  if (filter === 'unpaid') records = records.filter(member => !member.invoicePaid);
+  if (filter === 'discount') records = records.filter(member => discountValue(member) > 0);
+  if (query) records = records.filter(member => [member.number, member.customerName, member.familyNumber, member.gigs, member.cycleDay].join(' ').toLocaleLowerCase().includes(query));
+  const count = document.getElementById('linesResultsCount');
+  if (count) count.textContent = `${records.length} خط`;
+  if (!records.length) {
+    const emptyMessage = query || filter !== 'all' ? 'مفيش خطوط مطابقة للبحث أو الفلتر.' : 'لسه مفيش خطوط مسجلة. أضف خط جديد واربطه بالعيلة المناسبة.';
+    return `<div class="lines-empty"><span class="lines-empty-icon"><svg><use href="#i-phone"/></svg></span><strong>${emptyMessage}</strong><button class="btn btn-primary" type="button" onclick="openNewLineModal()"><svg><use href="#i-plus"/></svg> إضافة خط جديد</button></div>`;
+  }
+  return records.map(member => {
+    const gain = profit(member);
+    const sale = salePrice(member);
+    return `<article class="line-record-card">
+      <div class="line-record-top">
+        <span class="line-network-icon"><svg><use href="#i-phone"/></svg></span>
+        <div class="line-record-identity"><strong dir="ltr">${escapeHtml(member.number)}</strong><small>${escapeHtml(member.customerName || 'عميل بدون اسم')}</small></div>
+        <span class="line-invoice-pill ${member.invoicePaid ? 'paid' : 'unpaid'}"><svg><use href="#i-${member.invoicePaid ? 'check' : 'receipt'}"/></svg>${member.invoicePaid ? 'تم الدفع' : 'لم يُدفع'}</span>
+      </div>
+      <div class="line-record-meta">
+        <div><small>العيلة</small><strong dir="ltr">${escapeHtml(member.familyNumber)}</strong></div>
+        <div><small>عدد أرقام العيلة</small><strong>${member.familyMemberCount} أرقام</strong></div>
+        <div><small>الباقة</small><strong>${escapeHtml(member.gigs)} جيجا · يوم ${escapeHtml(member.cycleDay || '1')}</strong></div>
+        <div class="line-profit-meta"><small>مكسب الخط</small><strong>${gain == null ? 'حدد سعر البيع' : money(gain)}</strong></div>
+      </div>
+      <div class="line-record-bottom">
+        <span class="line-sale-note">${sale == null ? 'سعر البيع غير محدد' : `البيع ${money(sale)} · الجملة ${money(wholesale(member.gigs))}`}${discountValue(member) > 0 ? ` · خصم ${money(discountValue(member))}` : ''}</span>
+        <div class="line-record-actions">
+          ${!member.invoicePaid ? `<button class="btn btn-paid" type="button" onclick="markInvoicePaid('${member.familyId}','${member.id}')"><svg><use href="#i-check"/></svg> تسجيل الدفع</button>` : ''}
+          <button class="member-action edit" type="button" title="تعديل الخط" onclick="editMember('${member.familyId}','${member.id}')"><svg><use href="#i-edit"/></svg></button>
+          <button class="member-action delete" type="button" title="حذف الخط" onclick="requestDeleteMember('${member.familyId}','${member.id}')"><svg><use href="#i-trash"/></svg></button>
+        </div>
+      </div>
+    </article>`;
+  }).join('');
+}
+function setLineFilters() {
+  document.getElementById('editMemberFamily')?.addEventListener('change', event => {
+    const selectedFamily = data.families.find(family => family.id === event.target.value);
+    if (selectedFamily?.personalCycleDay) document.getElementById('editMemberCycle').value = selectedFamily.personalCycleDay;
+  });
+  document.querySelectorAll('#lineFilters .filter').forEach(button => {
+    button.addEventListener('click', () => {
+      document.querySelectorAll('#lineFilters .filter').forEach(item => item.classList.remove('active'));
+      button.classList.add('active');
+      activeLineFilter = button.dataset.lineFilter;
+      const host = document.getElementById('linesList');
+      if (host) host.innerHTML = renderLines(activeLineFilter);
+    });
+  });
+  document.getElementById('lineSearch')?.addEventListener('input', () => {
+    const host = document.getElementById('linesList');
+    if (host) host.innerHTML = renderLines(activeLineFilter);
+  });
 }
 
 function renderUnpaidInvoices() {
@@ -541,31 +640,61 @@ function requestDeleteFamily(familyId) {
   });
 }
 
-function addMemberToFamily(familyId) {
-  const family = data.families.find(item => item.id === familyId);
-  if (!family) return toast('العيلة دي مش موجودة');
-  if (family.members.length >= 6) return toast('العيلة وصلت للحد الأقصى: 6 أرقام');
-  editingMemberContext = { familyId, memberId: null };
-  document.getElementById('memberEditTitle').textContent = 'إضافة خط جديد للعيلة';
-  document.getElementById('memberEditSubtitle').textContent = `إضافة رقم جديد للعيلة المرتبطة بـ ${family.personalNumber}`;
-  document.getElementById('memberEditSubmitLabel').textContent = 'حفظ الرقم الجديد';
+function populateLineFamilyOptions(selectedId = '') {
+  const select = document.getElementById('editMemberFamily');
+  if (!select) return;
+  const availableFamilies = data.families.filter(family => family.members.length < 6);
+  select.innerHTML = '<option value="">اختار العيلة</option>' + availableFamilies.map(family => `<option value="${escapeHtml(family.id)}" ${family.id === selectedId ? 'selected' : ''}>${escapeHtml(family.personalNumber || family.name || 'عيلة بدون رقم')} · ${family.members.length}/6 أرقام</option>`).join('');
+}
+function resetMemberEditFields(family = null) {
   document.getElementById('editMemberName').value = '';
   document.getElementById('editMemberNumber').value = '';
   document.getElementById('editMemberGigs').value = '';
-  document.getElementById('editMemberCycle').value = family.personalCycleDay || '1';
+  document.getElementById('editMemberCycle').value = family?.personalCycleDay || '1';
   document.getElementById('editMemberDiscountEnabled').value = 'no';
   document.getElementById('editMemberDiscount').value = '0';
   document.getElementById('editMemberInvoice').value = 'no';
   document.getElementById('editMemberSale').value = '';
   toggleMemberEditDiscount();
   updateMemberEditPreview();
+}
+function openNewLineModal(navigateAfterSave = false) {
+  const availableFamilies = data.families.filter(family => family.members.length < 6);
+  if (!availableFamilies.length) {
+    if (!data.families.length) {
+      toast('أضف عيلة جديدة أولًا، وبعدها اربط الخط بها.');
+      navigate('families');
+      return;
+    }
+    return toast('كل العائلات وصلت للحد الأقصى. أضف عيلة جديدة أولًا.');
+  }
+  editingMemberContext = { familyId: null, memberId: null, chooseFamily: true, navigateAfterSave };
+  document.getElementById('memberEditTitle').textContent = 'إضافة خط جديد';
+  document.getElementById('memberEditSubtitle').textContent = 'اكتب بيانات الخط واختار العيلة التي سيتبع لها.';
+  document.getElementById('memberEditSubmitLabel').textContent = 'حفظ الخط';
+  populateLineFamilyOptions(availableFamilies[0].id);
+  document.getElementById('editMemberFamilyWrap').classList.remove('hidden');
+  resetMemberEditFields(availableFamilies[0]);
+  document.getElementById('memberEditBackdrop').classList.add('show');
+}
+function addMemberToFamily(familyId) {
+  const family = data.families.find(item => item.id === familyId);
+  if (!family) return toast('العيلة دي مش موجودة');
+  if (family.members.length >= 6) return toast('العيلة وصلت للحد الأقصى: 6 أرقام');
+  editingMemberContext = { familyId, memberId: null, chooseFamily: false, navigateAfterSave: false };
+  document.getElementById('editMemberFamilyWrap').classList.add('hidden');
+  document.getElementById('memberEditTitle').textContent = 'إضافة خط جديد للعيلة';
+  document.getElementById('memberEditSubtitle').textContent = `إضافة رقم جديد للعيلة المرتبطة بـ ${family.personalNumber}`;
+  document.getElementById('memberEditSubmitLabel').textContent = 'حفظ الرقم الجديد';
+  resetMemberEditFields(family);
   document.getElementById('memberEditBackdrop').classList.add('show');
 }
 function editMember(familyId, memberId) {
   const family = data.families.find(item => item.id === familyId);
   const member = family?.members.find(item => item.id === memberId);
   if (!family || !member) return toast('الرقم غير موجود');
-  editingMemberContext = { familyId, memberId };
+  editingMemberContext = { familyId, memberId, chooseFamily: false, navigateAfterSave: false };
+  document.getElementById('editMemberFamilyWrap').classList.add('hidden');
   document.getElementById('memberEditTitle').textContent = 'تعديل بيانات الرقم';
   document.getElementById('memberEditSubtitle').textContent = 'حدّث بيانات العميل وسيتم إعادة حساب المكسب تلقائيًا';
   document.getElementById('memberEditSubmitLabel').textContent = 'حفظ التعديل';
@@ -603,10 +732,12 @@ function updateMemberEditPreview() {
 async function saveMemberEdit(event) {
   event.preventDefault();
   if (!editingMemberContext) return;
-  const { familyId, memberId } = editingMemberContext;
-  const family = data.families.find(item => item.id === familyId);
+  const { familyId, memberId, chooseFamily, navigateAfterSave } = editingMemberContext;
+  const selectedFamilyId = chooseFamily ? document.getElementById('editMemberFamily').value : familyId;
+  const family = data.families.find(item => item.id === selectedFamilyId);
   const member = memberId ? family?.members.find(item => item.id === memberId) : null;
-  if (!family || (memberId && !member)) return toast('الرقم غير موجود');
+  if (!selectedFamilyId || !family) return toast('اختار العيلة التي سيتبع لها الخط');
+  if (memberId && !member) return toast('الرقم غير موجود');
   if (!memberId && family.members.length >= 6) return toast('العيلة وصلت للحد الأقصى: 6 أرقام');
   const number = document.getElementById('editMemberNumber').value.trim();
   const gigs = document.getElementById('editMemberGigs').value.trim();
@@ -629,8 +760,9 @@ async function saveMemberEdit(event) {
   else family.members.push(updatedMember);
   closeMemberEdit();
   await save();
-  if (activeFamilyId === familyId && !document.getElementById('page-family-details').classList.contains('hidden')) renderFamilyDetails();
-  toast(member ? 'تم تحديث بيانات الرقم وإعادة حساب المكسب' : 'تم إضافة الخط الجديد وتحديث بيانات العيلة');
+  if (activeFamilyId === selectedFamilyId && !document.getElementById('page-family-details').classList.contains('hidden')) renderFamilyDetails();
+  if (!member && navigateAfterSave) navigate('lines');
+  toast(member ? 'تم تحديث بيانات الرقم وإعادة حساب المكسب' : 'تم إضافة الخط الجديد وربطه بالعيلة بنجاح');
 }
 
 function setFamilyFilters() {
@@ -929,6 +1061,7 @@ window.requestDeleteMember = requestDeleteMember;
 window.requestDeleteFamily = requestDeleteFamily;
 window.editMember = editMember;
 window.addMemberToFamily = addMemberToFamily;
+window.openNewLineModal = openNewLineModal;
 window.closeMemberEdit = closeMemberEdit;
 window.toggleMemberEditDiscount = toggleMemberEditDiscount;
 window.updateMemberEditPreview = updateMemberEditPreview;
@@ -955,7 +1088,7 @@ document.addEventListener('click', event => {
   const button = event.target.closest('[data-admin-action]');
   if (button) handleAdminUserAction(button);
 });
-window.addEventListener('DOMContentLoaded', setFamilyFilters);
+window.addEventListener('DOMContentLoaded', () => { setFamilyFilters(); setLineFilters(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(error => console.warn('Service worker registration failed', error)));
 }
