@@ -12,7 +12,9 @@ const passwordInput = document.getElementById('authPassword');
 const config = window.FIREBASE_CONFIG || {};
 const configured = Boolean(config.apiKey && !config.apiKey.includes('PASTE_') && config.projectId && !config.projectId.includes('PASTE_') && config.appId && !config.appId.includes('PASTE_'));
 let sdk = null;
+let firestoreSdk = null;
 let firestore = null;
+const ADMIN_EMAIL = 'ahmed1@gmail.com';
 
 function setError(message) { errorBox.textContent = message || ''; }
 function translateError(error) {
@@ -47,7 +49,7 @@ forgotButton.addEventListener('click', async () => {
   if (!auth || !sdk) return setError('تسجيل الدخول غير جاهز. لازم تكمل إعداد Firebase أولًا.');
   const email = document.getElementById('authEmail').value.trim();
   if (!email) return setError('اكتب بريدك الإلكتروني الأول علشان نبعت رابط تغيير كلمة المرور.');
-  try { await sdk.sendPasswordResetEmail(auth,email); setError('تم إرسال رابط استعادة كلمة المرور إلى بريدك.'); }
+  try { auth.languageCode = 'ar'; await sdk.sendPasswordResetEmail(auth,email); setError('تم إرسال رابط استعادة كلمة المرور إلى بريدك.'); }
   catch (error) { setError(translateError(error)); }
 });
 form.addEventListener('submit', async event => {
@@ -60,11 +62,18 @@ form.addEventListener('submit', async event => {
     const credential = mode === 'signup'
       ? await sdk.createUserWithEmailAndPassword(auth,email,password)
       : await sdk.signInWithEmailAndPassword(auth,email,password);
+    const user = credential.user || auth.currentUser;
+    const profile = await window.flexAdminStore.ensureProfile(user);
+    if (profile?.blocked) {
+      await sdk.signOut(auth);
+      setError('هذا الحساب موقوف عن استخدام FlexDesk. تواصل مع مسؤول التطبيق.');
+      return;
+    }
     // Only enter the app after the user explicitly submits the login/sign-up form.
-    await window.setAuthUser(credential.user || auth.currentUser);
+    await window.setAuthUser(user);
   } catch (error) {
     console.error('Sign-in or account data initialization failed', error);
-    setError(error?.code ? translateError(error) : 'تم تسجيل الدخول، لكن تعذر تحميل بيانات الحساب. تأكد من إنشاء Firestore وتطبيق قواعد الحماية.');
+    setError(error?.code ? translateError(error) : (error?.message || 'تم تسجيل الدخول، لكن تعذر تحميل بيانات الحساب. تأكد من إعداد Firestore وقواعد الحماية.'));
   }
   finally { submit.disabled = false; submit.textContent = mode === 'signup' ? 'إنشاء الحساب' : 'تسجيل الدخول'; }
 });
@@ -75,7 +84,7 @@ async function initializeFirebaseAuth() {
     return;
   }
   try {
-    const [appSdk, authSdk, firestoreSdk] = await Promise.all([
+    const [appSdk, authSdk, fsSdk] = await Promise.all([
       import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
       import('https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'),
       import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js')
@@ -83,31 +92,102 @@ async function initializeFirebaseAuth() {
     const firebaseApp = appSdk.initializeApp(config);
     auth = authSdk.getAuth(firebaseApp);
     sdk = authSdk;
-    firestore = firestoreSdk.getFirestore(firebaseApp);
+    firestoreSdk = fsSdk;
+    firestore = fsSdk.getFirestore(firebaseApp);
+
     window.flexCloudStore = {
       async read(uid) {
-        const ref = firestoreSdk.doc(firestore, 'users', uid, 'appData', 'main');
-        const snap = await firestoreSdk.getDoc(ref);
+        const ref = fsSdk.doc(firestore, 'users', uid, 'appData', 'main');
+        const snap = await fsSdk.getDoc(ref);
         return { exists: snap.exists(), data: snap.exists() ? (snap.data().payload || null) : null };
       },
       async write(uid, payload) {
-        const ref = firestoreSdk.doc(firestore, 'users', uid, 'appData', 'main');
-        await firestoreSdk.setDoc(ref, { ownerUid: uid, payload, schemaVersion: 1, updatedAt: Date.now() });
+        const ref = fsSdk.doc(firestore, 'users', uid, 'appData', 'main');
+        await fsSdk.setDoc(ref, { ownerUid: uid, payload, schemaVersion: 1, updatedAt: Date.now() });
       },
       watch(uid, onData, onError) {
-        const ref = firestoreSdk.doc(firestore, 'users', uid, 'appData', 'main');
-        return firestoreSdk.onSnapshot(ref, snap => {
+        const ref = fsSdk.doc(firestore, 'users', uid, 'appData', 'main');
+        return fsSdk.onSnapshot(ref, snap => {
           if (snap.exists() && snap.data().payload) onData(snap.data().payload);
         }, onError);
       }
     };
+
+    window.flexAdminStore = {
+      isAdmin(user = auth.currentUser) {
+        return Boolean(user?.email && user.email.toLowerCase() === ADMIN_EMAIL);
+      },
+      async ensureProfile(user) {
+        if (!user?.uid || !user.email) throw new Error('تعذر تحديد بريد الحساب الحالي.');
+        const ref = fsSdk.doc(firestore, 'userProfiles', user.uid);
+        const snap = await fsSdk.getDoc(ref);
+        if (!snap.exists()) {
+          const profile = {
+            email: user.email,
+            displayName: user.displayName || '',
+            blocked: false,
+            createdAt: fsSdk.serverTimestamp(),
+            lastLoginAt: fsSdk.serverTimestamp(),
+            updatedAt: fsSdk.serverTimestamp()
+          };
+          await fsSdk.setDoc(ref, profile);
+          return { ...profile, blocked: false };
+        }
+        const profile = snap.data();
+        if (profile.blocked === true) return profile;
+        await fsSdk.updateDoc(ref, {
+          email: user.email,
+          displayName: user.displayName || profile.displayName || '',
+          lastLoginAt: fsSdk.serverTimestamp(),
+          updatedAt: fsSdk.serverTimestamp()
+        });
+        return profile;
+      },
+      watchMyProfile(uid, onBlocked, onError) {
+        const ref = fsSdk.doc(firestore, 'userProfiles', uid);
+        return fsSdk.onSnapshot(ref, snap => {
+          if (snap.exists() && snap.data().blocked === true) onBlocked(snap.data());
+        }, onError);
+      },
+      async listUsers() {
+        if (!this.isAdmin()) throw new Error('لوحة الإدارة متاحة للبريد المخصص للمدير فقط.');
+        if (!auth.currentUser.emailVerified) throw new Error('لازم تأكد بريد المدير أولًا قبل فتح قائمة المستخدمين.');
+        const result = await fsSdk.getDocs(fsSdk.collection(firestore, 'userProfiles'));
+        return result.docs.map(docSnap => ({ uid: docSnap.id, ...docSnap.data() }));
+      },
+      async setBlocked(uid, blocked) {
+        if (!this.isAdmin() || !auth.currentUser.emailVerified) throw new Error('صلاحية المدير تتطلب تأكيد البريد الإلكتروني.');
+        if (uid === auth.currentUser.uid) throw new Error('لا يمكنك إيقاف حساب المدير الحالي.');
+        const ref = fsSdk.doc(firestore, 'userProfiles', uid);
+        await fsSdk.updateDoc(ref, {
+          blocked: Boolean(blocked),
+          blockedAt: blocked ? fsSdk.serverTimestamp() : null,
+          blockedBy: auth.currentUser.uid,
+          updatedAt: fsSdk.serverTimestamp()
+        });
+      },
+      async sendResetEmail(email) {
+        if (!this.isAdmin() || !auth.currentUser.emailVerified) throw new Error('صلاحية المدير تتطلب تأكيد البريد الإلكتروني.');
+        auth.languageCode = 'ar';
+        await authSdk.sendPasswordResetEmail(auth, email);
+      },
+      async sendAdminVerification() {
+        if (!this.isAdmin()) throw new Error('البريد الحالي ليس بريد المدير المحدد.');
+        auth.languageCode = 'ar';
+        await authSdk.sendEmailVerification(auth.currentUser);
+      },
+      async refreshCurrentUser() {
+        if (!this.isAdmin()) throw new Error('البريد الحالي ليس بريد المدير المحدد.');
+        await authSdk.reload(auth.currentUser);
+        await authSdk.getIdToken(auth.currentUser, true);
+        return Boolean(auth.currentUser.emailVerified);
+      }
+    };
+
     window.flexAuthSignOut = () => authSdk.signOut(auth);
     authSdk.onAuthStateChanged(auth,user => {
       // Do not auto-skip the welcome screen or login screen on page load.
-      // A persisted Firebase session is used only after the user explicitly signs in.
-      if (!user && window.flexDeskSessionActive) {
-        window.setAuthUser(null,true);
-      }
+      if (!user && window.flexDeskSessionActive) window.setAuthUser(null,true);
     });
   } catch (error) {
     console.error('Firebase initialization failed',error);

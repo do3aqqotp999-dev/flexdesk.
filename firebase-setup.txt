@@ -1,14 +1,24 @@
-تم إدخال إعدادات Firebase Web App التي أرسلها صاحب المشروع في firebase-config.js.
+إعداد Firebase المطلوب لـ FlexDesk v15:
 
-إعدادات مطلوبة داخل Firebase Console:
-1. Authentication > Sign-in method > Email/Password > Enable > Save.
-2. Authentication > Settings > Authorized domains > Add domain:
+1) Authentication > Sign-in method > Email/Password > Enable.
+2) Authentication > Settings > Authorized domains > Add:
    do3aqqotp999-dev.github.io
-3. Firestore Database > Create database > Production mode.
-4. افتح Firestore Database > Rules، والصق محتوى firestore.rules ثم اضغط Publish.
+3) Firestore Database: استخدم قاعدة البيانات Standard Edition التي أنشأتها بالفعل.
+4) Firestore Database > Rules: استبدل القواعد الحالية بالكامل بمحتوى الملف firestore.rules ثم اضغط Publish.
+5) ارفع ملفات هذه الحزمة إلى جذر مستودع GitHub Pages، ثم Commit changes.
 
-مهم: لا تستخدم قواعد اختبار مفتوحة. القواعد المرفقة تسمح لكل مستخدم بالوصول إلى مستنده فقط:
-users/{uid}/appData/main
+لوحة الإدارة:
+- بريد المدير الوحيد: ahmed1@gmail.com
+- يجب تأكيد البريد الإلكتروني من رسالة Firebase قبل عرض قائمة المستخدمين أو تنفيذ إجراءات الإدارة.
+- من الإعدادات ستظهر «لوحة إدارة المستخدمين» لهذا البريد فقط.
+- يمكن عرض البريد وتاريخ التسجيل وآخر دخول، وإرسال رابط إعادة تعيين كلمة المرور، وإيقاف/إعادة تفعيل وصول الحساب إلى FlexDesk.
+- لا يمكن عرض كلمات المرور الأصلية.
+- الإيقاف يمنع قراءة وكتابة بيانات التطبيق عبر Firestore ويخرج المستخدم من واجهة التطبيق عند وصول التحديث. حساب Firebase Authentication نفسه يظل موجودًا؛ تعطيله على مستوى Firebase Authentication أو حذفه يحتاج خدمة خادم موثوقة تستخدم Admin SDK، وهي غير مضمنة في هذا الإصدار.
 
-بعد إعداد Firestore وقواعده، ارفع كل ملفات الحزمة إلى جذر مستودع GitHub Pages.
-أول حساب يسجل الدخول ويرى بيانات النسخة القديمة سيحصل على رسالة تأكيد لنقلها. وافق فقط إذا كان هذا هو الحساب الذي يجب أن يمتلك البيانات القديمة. النسخة المحلية القديمة لا تُحذف.
+ملاحظة للمستخدمين الحاليين:
+- بعد نشر v15، يظهر المستخدم في لوحة الإدارة بعد تسجيل دخوله مرة واحدة على الأقل؛ التطبيق ينشئ له وثيقة userProfiles/{uid} عند الدخول.
+- لذلك لن تظهر حسابات Firebase القديمة التي لم تسجل دخولها بعد نشر v15 حتى تعيد تسجيل الدخول.
+- بيانات كل مستخدم محفوظة في users/{uid}/appData/main.
+- لا تضع كلمات مرور أو مفاتيح خدمة خاصة داخل ملفات الموقع.
+
+هذا الإصدار لا يحتاج Cloud Functions أو Firebase Admin SDK. حماية الوصول تتم بقواعد Firestore، وإرسال إعادة تعيين كلمة المرور يتم عبر Firebase Authentication Web SDK.

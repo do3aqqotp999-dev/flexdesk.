@@ -14,6 +14,9 @@ let activeFamilyId = null;
 let editingMemberContext = null;
 let pendingConfirmAction = null;
 let activeFamilyFilter = 'all';
+let profileUnsubscribe = null;
+let adminUsersCache = [];
+const ADMIN_EMAIL = 'ahmed1@gmail.com';
 
 function uid() { return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`; }
 function num(value) { const result = Number(value); return Number.isFinite(result) ? result : 0; }
@@ -175,6 +178,7 @@ function showAuthScreen() {
 }
 async function setAuthUser(user, showLogin = false) {
   if (cloudUnsubscribe) { cloudUnsubscribe(); cloudUnsubscribe = null; }
+  if (profileUnsubscribe) { profileUnsubscribe(); profileUnsubscribe = null; }
   currentUser = user || null;
   window.flexDeskSessionActive = Boolean(currentUser);
   if (currentUser) {
@@ -185,11 +189,39 @@ async function setAuthUser(user, showLogin = false) {
     document.getElementById('settingsUser').textContent = currentUser.email || '';
     data = { families: [] };
     try {
-      if (!window.flexCloudStore) throw new Error('Firestore SDK is not initialized');
+      if (!window.flexCloudStore || !window.flexAdminStore) throw new Error('Firebase services are not initialized');
+      const profile = await window.flexAdminStore.ensureProfile(currentUser);
+      if (profile?.blocked) {
+        currentUser = null;
+        window.flexDeskSessionActive = false;
+        await window.flexAuthSignOut?.();
+        document.getElementById('appRoot').classList.add('hidden');
+        document.getElementById('splashScreen').classList.add('hidden');
+        document.getElementById('authScreen').classList.remove('hidden');
+        document.getElementById('authError').textContent = 'هذا الحساب موقوف عن استخدام FlexDesk. تواصل مع مسؤول التطبيق.';
+        updateAdminEntry(false);
+        return false;
+      }
+      updateAdminEntry(window.flexAdminStore.isAdmin(currentUser));
+      profileUnsubscribe = window.flexAdminStore.watchMyProfile(currentUser.uid, async () => {
+        if (!currentUser || currentUser.uid !== user.uid) return;
+        currentUser = null;
+        window.flexDeskSessionActive = false;
+        if (cloudUnsubscribe) { cloudUnsubscribe(); cloudUnsubscribe = null; }
+        if (profileUnsubscribe) { profileUnsubscribe(); profileUnsubscribe = null; }
+        data = { families: [] };
+        await window.flexAuthSignOut?.();
+        document.getElementById('appRoot').classList.add('hidden');
+        document.getElementById('splashScreen').classList.add('hidden');
+        document.getElementById('authScreen').classList.remove('hidden');
+        document.getElementById('authError').textContent = 'تم إيقاف هذا الحساب بواسطة مدير FlexDesk.';
+        updateAdminEntry(false);
+      }, error => console.error('Profile status listener failed', error));
       await initializeAccountData(currentUser);
-      if (!currentUser || currentUser.uid !== user.uid) return;
+      if (!currentUser || currentUser.uid !== user.uid) return false;
       document.getElementById('appRoot').classList.remove('hidden');
       render();
+      return true;
     } catch (error) {
       console.error('Could not initialize account data', error);
       const cached = readStoredData(userStorageKey(user.uid));
@@ -198,8 +230,10 @@ async function setAuthUser(user, showLogin = false) {
       document.getElementById('appRoot').classList.remove('hidden');
       render();
       toast('تعذر تحميل بيانات السحابة. راجع إعداد Firestore وقواعد الحماية.');
+      return false;
     }
   } else {
+    updateAdminEntry(false);
     data = { families: [] };
     updateSyncStatus('سجّل الدخول لمزامنة بيانات حسابك.', 'idle');
     document.getElementById('appRoot').classList.add('hidden');
@@ -208,8 +242,10 @@ async function setAuthUser(user, showLogin = false) {
       document.getElementById('authScreen').classList.remove('hidden');
     }
   }
+  return false;
 }
 function navigate(page) {
+  if (page === 'admin' && (!currentUser || (currentUser.email || '').toLowerCase() !== ADMIN_EMAIL)) return toast('لوحة الإدارة مخصصة لبريد المدير فقط.');
   document.querySelectorAll('.page').forEach(node => node.classList.add('hidden'));
   const target = document.getElementById(`page-${page}`);
   if (target) target.classList.remove('hidden');
@@ -651,6 +687,120 @@ function importData(event) {
   };
   reader.readAsText(file);
 }
+function updateAdminEntry(visible) {
+  const row = document.getElementById('adminSettingRow');
+  if (row) row.classList.toggle('hidden', !visible);
+}
+function formatAdminDate(value) {
+  if (!value) return '—';
+  const date = typeof value?.toDate === 'function' ? value.toDate() : new Date(value);
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('ar-EG', { dateStyle:'medium', timeStyle:'short' });
+}
+function openAdminPanel() {
+  if (!currentUser || (currentUser.email || '').toLowerCase() !== ADMIN_EMAIL) return toast('لوحة الإدارة مخصصة لبريد المدير فقط.');
+  navigate('admin');
+  const verified = Boolean(currentUser.emailVerified);
+  document.getElementById('adminVerificationNotice').classList.toggle('hidden', verified);
+  if (verified) refreshAdminUsers();
+  else {
+    document.getElementById('adminUsersCount').textContent = '—';
+    document.getElementById('adminUsersList').innerHTML = '<div class="admin-loading">أكد بريد المدير أولًا حتى نقدر نعرض المستخدمين.</div>';
+  }
+}
+async function refreshAdminUsers() {
+  if (!currentUser || (currentUser.email || '').toLowerCase() !== ADMIN_EMAIL) return toast('غير مسموح بفتح لوحة الإدارة.');
+  if (!currentUser.emailVerified) {
+    document.getElementById('adminVerificationNotice').classList.remove('hidden');
+    document.getElementById('adminUsersList').innerHTML = '<div class="admin-loading">أكد بريد المدير أولًا حتى نقدر نعرض المستخدمين.</div>';
+    return;
+  }
+  const host = document.getElementById('adminUsersList');
+  host.innerHTML = '<div class="admin-loading">جارٍ تحميل حسابات المستخدمين…</div>';
+  try {
+    const users = await window.flexAdminStore.listUsers();
+    users.sort((a,b) => {
+      const aa = a.lastLoginAt?.toMillis?.() ?? 0;
+      const bb = b.lastLoginAt?.toMillis?.() ?? 0;
+      return bb - aa;
+    });
+    adminUsersCache = users;
+    document.getElementById('adminUsersCount').textContent = users.length;
+    if (!users.length) {
+      host.innerHTML = '<div class="admin-loading">لسه مفيش ملفات مستخدمين. الحسابات هتظهر هنا لما أصحابها يسجلوا الدخول بعد التحديث.</div>';
+      return;
+    }
+    host.innerHTML = users.map((item,index) => {
+      const blocked = item.blocked === true;
+      const isSelf = item.uid === currentUser.uid;
+      return `<article class="admin-user-card">
+        <div class="admin-user-head"><span class="admin-avatar"><svg><use href="#i-user"/></svg></span><div class="admin-user-info"><strong>${escapeHtml(item.email || 'بريد غير متاح')}</strong><small>${escapeHtml(item.displayName || 'مستخدم FlexDesk')} · ${isSelf ? 'حساب المدير' : 'حساب مستخدم'}</small></div><span class="admin-status ${blocked ? 'blocked' : 'active'}">${blocked ? 'موقوف' : 'نشط'}</span></div>
+        <div class="admin-user-dates"><span>التسجيل: ${escapeHtml(formatAdminDate(item.createdAt))}</span><span>آخر دخول: ${escapeHtml(formatAdminDate(item.lastLoginAt))}</span></div>
+        <div class="admin-user-actions">
+          <button class="btn btn-reset" type="button" data-admin-action="reset" data-user-index="${index}"><svg><use href="#i-mail"/></svg> إرسال رابط تغيير كلمة المرور</button>
+          ${isSelf ? '<span class="admin-self-note">لا يمكن إيقاف حساب المدير</span>' : `<button class="btn ${blocked ? 'btn-unblock' : 'btn-block'}" type="button" data-admin-action="${blocked ? 'unblock' : 'block'}" data-user-index="${index}"><svg><use href="#i-${blocked ? 'check' : 'lock'}"/></svg>${blocked ? 'إعادة تفعيل الوصول' : 'إيقاف الوصول'}</button>`}
+        </div>
+      </article>`;
+    }).join('');
+  } catch (error) {
+    console.error('Admin user list failed', error);
+    host.innerHTML = `<div class="admin-loading admin-error">${escapeHtml(error.message || 'تعذر تحميل المستخدمين. راجع قواعد Firestore وتأكيد بريد المدير.')}</div>`;
+    document.getElementById('adminUsersCount').textContent = '—';
+  }
+}
+async function handleAdminUserAction(button) {
+  const index = Number(button.dataset.userIndex);
+  const selected = adminUsersCache[index];
+  if (!selected || !currentUser) return;
+  const action = button.dataset.adminAction;
+  if (action === 'reset') {
+    if (!window.confirm(`إرسال رابط تغيير كلمة المرور إلى ${selected.email}؟`)) return;
+    button.disabled = true;
+    try {
+      await window.flexAdminStore.sendResetEmail(selected.email);
+      toast(`تم إرسال رابط تغيير كلمة المرور إلى ${selected.email}`);
+    } catch (error) {
+      console.error('Admin password reset failed', error);
+      toast(error.message || 'تعذر إرسال رسالة تغيير كلمة المرور.');
+    } finally { button.disabled = false; }
+    return;
+  }
+  const willBlock = action === 'block';
+  const prompt = willBlock
+    ? `تأكيد إيقاف وصول ${selected.email} إلى FlexDesk؟ لن يستطيع فتح بيانات التطبيق بعد الإيقاف.`
+    : `تأكيد إعادة تفعيل حساب ${selected.email}؟`;
+  if (!window.confirm(prompt)) return;
+  button.disabled = true;
+  try {
+    await window.flexAdminStore.setBlocked(selected.uid, willBlock);
+    toast(willBlock ? 'تم إيقاف وصول المستخدم إلى FlexDesk.' : 'تمت إعادة تفعيل وصول المستخدم.');
+    await refreshAdminUsers();
+  } catch (error) {
+    console.error('Admin block action failed', error);
+    toast(error.message || 'تعذر تحديث حالة المستخدم.');
+    button.disabled = false;
+  }
+}
+async function sendAdminVerification() {
+  try {
+    await window.flexAdminStore.sendAdminVerification();
+    toast('أرسلنا رسالة تأكيد إلى ahmed1@gmail.com. افتح الرسالة ثم ارجع للتطبيق.');
+  } catch (error) {
+    toast(error.message || 'تعذر إرسال رسالة التأكيد.');
+  }
+}
+async function refreshAdminVerification() {
+  try {
+    const verified = await window.flexAdminStore.refreshCurrentUser();
+    if (!verified) return toast('لسه البريد غير مؤكد. افتح رسالة Firebase واضغط رابط التأكيد.');
+    currentUser = { ...currentUser, emailVerified: true };
+    document.getElementById('adminVerificationNotice').classList.add('hidden');
+    toast('تم تأكيد البريد. جاري تحميل المستخدمين.');
+    await refreshAdminUsers();
+  } catch (error) {
+    toast(error.message || 'تعذر تحديث حالة تأكيد البريد.');
+  }
+}
+
 function showPrices() {
   alert('سعر الجملة = عدد الجيجا × 8.5 جنيه\n\nأسعار البيع:\n' + Object.entries(SALE_PRICES).map(([g,p]) => `${g} جيجا: ${p} جنيه`).join('\n') + '\n\nالمكسب = سعر البيع − الخصم − سعر الجملة.');
 }
@@ -693,6 +843,14 @@ window.importData = importData;
 window.showPrices = showPrices;
 window.togglePassword = togglePassword;
 window.logoutApp = logoutApp;
+window.openAdminPanel = openAdminPanel;
+window.refreshAdminUsers = refreshAdminUsers;
+window.sendAdminVerification = sendAdminVerification;
+window.refreshAdminVerification = refreshAdminVerification;
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-admin-action]');
+  if (button) handleAdminUserAction(button);
+});
 window.addEventListener('DOMContentLoaded', setFamilyFilters);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(error => console.warn('Service worker registration failed', error)));
