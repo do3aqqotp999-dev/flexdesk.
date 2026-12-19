@@ -1,487 +1,125 @@
-'use strict';
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#10051f">
+  <meta name="description" content="Flexi Net Store — اختار باقتك واطلبها بسهولة.">
+  <title>Flexi Net Store — اشحن جيجاتك الآن</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./store.css?v=26">
+  <script src="./firebase-config.js?v=17"></script>
+  <script defer src="./store.js?v=27"></script>
+</head>
+<body>
+  <div class="store-shell">
+    <header class="store-header">
+      <a class="store-brand" href="./store.html" aria-label="Flexi Net Store - الرئيسية">
+        <span class="brand-wifi">◉</span><span class="brand-name">Flexi<span>Net</span><small>STORE</small></span>
+      </a>
+      <nav class="store-nav" aria-label="القائمة الرئيسية">
+        <button class="nav-link active" data-view="shop" onclick="showStoreView('shop')">الرئيسية</button>
+        <button class="nav-link" data-view="rewards" onclick="showStoreView('rewards')">المكافآت</button>
+        <button class="nav-link" data-view="track" onclick="showStoreView('track')">طلباتي</button>
+      </nav>
+      <a class="support-mini" href="https://wa.me/201559522024?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D8%8C%20%D8%B9%D9%86%D8%AF%D9%8A%20%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20Flexi%20Net%20Store" target="_blank" rel="noopener">الدعم</a>
+    </header>
 
-const STORE_PACKAGES = [
-  { gb: 15, price: 240 }, { gb: 20, price: 270 }, { gb: 30, price: 340 },
-  { gb: 35, price: 380 }, { gb: 40, price: 420 }, { gb: 50, price: 500 },
-  { gb: 60, price: 565 }, { gb: 70, price: 640 }, { gb: 80, price: 725 },
-  { gb: 90, price: 810 }, { gb: 100, price: 900 }
-];
-const PER_ORDER_DISCOUNT = 10;
+    <main>
+      <section class="store-view" id="view-shop">
+        <div class="hero-store">
+          <div class="hero-orbit orbit-a"></div><div class="hero-orbit orbit-b"></div>
+          <div class="hero-copy">
+            <span class="eyebrow"><i></i> FLEXI NET STORE</span>
+            <h1>اشحن جيجاتك الآن<br><em>بسهولة وأمان</em></h1>
+            <p>اختار باقتك، ابعت إثبات التحويل، وتابع طلبك خطوة بخطوة.</p>
+            <div class="hero-points"><span>دفع يدوي آمن</span><span>إثبات تحويل</span><span>متابعة الطلب</span></div>
+            <button class="btn btn-glow" onclick="document.getElementById('packages').scrollIntoView({behavior:'smooth'})">اختار باقتك <b>←</b></button>
+          </div>
+          <div class="hero-art" aria-hidden="true"><img src="./store-hero.webp" alt="" fetchpriority="high"></div>
+          <div class="hero-discount"><b>10</b><span>جنيه خصم<br>على كل شحنة</span><small>لكل عملية شحن مدفوعة</small></div>
+        </div>
 
-const STORE_PAYMENTS = {
-  instapay: { label: 'InstaPay', account: 'ahmed117118117@instapay', link: 'https://ipn.eg/S/ahmed117118117/instapay/8c0yeB' },
-  vodafone_cash: { label: 'Vodafone Cash', account: '01500288887', link: '' }
-};
-const WHATSAPP_URL = 'https://wa.me/201559522024';
-let storeDb = null;
-let storeFs = null;
-let selectedPackage = null;
-let baseSelectedPackage = null;
-let customerStatus = null;
-let customerPhoneHash = '';
-let lastOrderCode = '';
-let lastWhatsAppOrderUrl = '';
-let currentTransferMethod = 'instapay';
-let rewardLookupHash = '';
+        <div class="trust-row">
+          <div><span class="trust-icon">✓</span><b>طلب واضح</b><small>كل التفاصيل قبل الإرسال</small></div>
+          <div><span class="trust-icon">↗</span><b>دفع مرن</b><small>إنستا باي أو فودافون كاش</small></div>
+          <div><span class="trust-icon">◷</span><b>متابعة سهلة</b><small>اعرف حالة طلبك بالكود</small></div>
+        </div>
 
-const $ = id => document.getElementById(id);
-const safeText = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const moneyText = value => `${Number(value || 0).toLocaleString('en-US')} جنيه`;
+        <section class="section-block" id="packages">
+          <div class="section-heading"><div><span class="eyebrow">اختار اللي يناسبك</span><h2>الباقات المتاحة</h2><p>أسعار واضحة ومحددة قبل ما تطلب.</p></div><span class="live-dot">متاح للطلب</span></div>
+          <div class="package-grid" id="packageGrid"></div>
+        </section>
 
-function showStoreToast(message) {
-  const toast = $('storeToast');
-  if (!toast) return;
-  toast.textContent = message;
-  toast.classList.add('show');
-  window.clearTimeout(showStoreToast.timer);
-  showStoreToast.timer = window.setTimeout(() => toast.classList.remove('show'), 3200);
-}
+        <section class="welcome-offer-strip">
+          <div class="gift-icon">✦</div>
+          <div><small>خصم على كل شحنة</small><strong>خصم 10 جنيه على كل عملية شحن</strong><span>يُطبق تلقائيًا على كل طلب مدفوع.</span></div>
+          <b class="offer-value">-10 ج</b>
+        </section>
 
-function showStoreView(view) {
-  ['shop','rewards','track'].forEach(key => $(`view-${key}`)?.classList.toggle('hidden', key !== view));
-  document.querySelectorAll('.nav-link').forEach(button => button.classList.toggle('active', button.dataset.view === view));
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
+        <section class="section-block benefits-block">
+          <div class="section-heading"><div><span class="eyebrow">ليه Flexi Net؟</span><h2>تجربة طلب مريحة</h2></div></div>
+          <div class="benefit-grid">
+            <article><span>⌁</span><b>اختيار سريع</b><small>حدد الجيجا والسعر في ثواني.</small></article>
+            <article><span>▧</span><b>إيصال التحويل</b><small>ارفع صورة التحويل مع الطلب.</small></article>
+            <article><span>✓</span><b>مراجعة بشرية</b><small>يتم التأكد من وصول المبلغ قبل التنفيذ.</small></article>
+          </div>
+        </section>
+      </section>
 
-function renderPackages() {
-  const host = $('packageGrid');
-  if (!host) return;
-  host.innerHTML = STORE_PACKAGES.map((plan, index) => `
-    <button class="package-card ${plan.gb === 50 ? 'popular' : ''}" type="button" onclick="openCheckout(${plan.gb})">
-      <span class="package-icon">⌁</span>
-      <strong>${plan.gb} GB</strong>
-      <span class="gb-label">باقة إنترنت WE</span>
-      <span class="package-price">${moneyText(plan.price)}</span>
-    </button>`).join('');
-}
+      <section class="store-view hidden" id="view-rewards">
+        <div class="page-hero rewards-hero"><span class="trophy">🏆</span><div><span class="eyebrow">FLEXI NET REWARDS</span><h1>كل ما تشحن أكتر<br><em>تكسب أكتر</em></h1><p>مكافآت للعميل الجديد والعملاء المستمرين.</p></div></div>
+        <div class="reward-cards">
+          <article class="reward-card welcome-reward"><span class="reward-tag">خصم مستمر</span><div class="reward-art">🎁<b>-10</b></div><div><h2>خصم 10 جنيه</h2><p>على كل عملية شحن من Flexi Net Store.</p><small>يُطبق تلقائيًا على كل طلب مدفوع.</small></div></article>
+          <article class="reward-card"><span class="reward-tag gold">عرض الباقات</span><div class="reward-art">🎁<b>5 + 1</b></div><div><h2>اشتري 5 باقات وخد السادسة مجانًا</h2><p>كل خمس باقات مدفوعة ومكتملة تمنحك باقة مجانية بحجم آخر باقة مدفوعة.</p></div></article>
+          <article class="reward-card"><span class="reward-tag cyan">عرض الاستمرار</span><div class="reward-art">🗓️<b>5 → 6</b></div><div><h2>جدّد 5 شهور متتالية</h2><p>عند إتمام طلب اشتراك شهري مدفوع في كل شهر لمدة خمسة شهور متتالية، تستحق باقة الشهر السادس مجانًا.</p></div></article>
+        </div>
+        <div class="reward-lookup panel-glass">
+          <h3>تابع تقدم مكافآتك</h3><p>اكتب آخر كود طلب مكتمل علشان تشوف رصيد مكافآتك.</p>
+          <form id="rewardLookupForm" onsubmit="lookupRewards(event)"><input id="rewardPhone" type="tel" inputmode="tel" maxlength="11" placeholder="رقم الموبايل المرتبط بالطلبات" required><input id="rewardCode" type="text" inputmode="text" maxlength="12" placeholder="كود آخر طلب مكتمل (12 رمزًا)" required><button class="btn btn-glow" type="submit">عرض مكافآتي</button></form>
+          <div id="rewardLookupResult" class="lookup-result" aria-live="polite"></div>
+        </div>
+        <div class="terms-box"><h3>شروط المكافآت</h3><ul><li>تُحتسب الباقة بعد مراجعة الدفع واعتماد تنفيذ الطلب.</li><li>الباقة المجانية تكون بنفس حجم آخر باقة مدفوعة مكتملة.</li><li>الاشتراك الشهري يُحتسب مرة واحدة فقط لكل شهر ميلادي، ويلزم عدم انقطاع التجديد.</li><li>لا يمكن تحويل المكافأة إلى مبلغ نقدي.</li></ul></div>
+      </section>
 
-function normalizePhone(value) { return String(value || '').replace(/\D/g, '').trim(); }
-function validEgyptianMobile(phone) { return /^01[0125]\d{8}$/.test(phone); }
+      <section class="store-view hidden" id="view-track">
+        <div class="page-hero track-hero"><span class="track-icon">▤</span><div><span class="eyebrow">ORDER TRACKING</span><h1>تابع طلبك</h1><p>اكتب كود الطلب اللي ظهر لك بعد الإرسال.</p></div></div>
+        <form class="track-form panel-glass" id="trackForm" onsubmit="trackOrder(event)"><label for="trackCode">كود الطلب</label><div class="track-input-row"><input id="trackCode" placeholder="كود الطلب (12 رمزًا)" maxlength="12" required><button class="btn btn-glow" type="submit">بحث</button></div><div class="track-result" id="trackResult" aria-live="polite"></div></form>
+      </section>
+    </main>
 
-async function hashPhone(phone) {
-  const bytes = new TextEncoder().encode(phone);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
-}
+    <footer class="store-footer"><span class="footer-brand">Flexi<span>Net</span> Store</span><small>خدمة طلب باقات الإنترنت عبر مراجعة التحويل وإثبات الدفع.</small><a href="https://wa.me/201559522024" target="_blank" rel="noopener">الدعم عبر واتساب</a></footer>
+  </div>
 
-function generateOrderCode() {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const bytes = crypto.getRandomValues(new Uint8Array(12));
-  return [...bytes].map(value => alphabet[value & 31]).join('');
-}
-function validOrderCode(value) { return /^[A-HJ-NP-Z2-9]{12}$/.test(String(value || '').trim().toUpperCase()); }
+  <a class="whatsapp-float" href="https://wa.me/201559522024?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B3%D8%A3%D9%84%20%D8%B9%D9%86%20%D8%A8%D8%A7%D9%82%D8%A9" target="_blank" rel="noopener" aria-label="تواصل مع الدعم عبر واتساب"><b>◔</b><span>محتاج مساعدة؟<small>كلّمنا واتساب</small></span></a>
 
-function customerCacheKey(phoneHash) { return `flexiNetStoreCustomer:${phoneHash}`; }
-function readCachedCustomerStatus(phoneHash) {
-  try { return JSON.parse(localStorage.getItem(customerCacheKey(phoneHash)) || 'null') || {}; }
-  catch { return {}; }
-}
-function saveCachedCustomerStatus(phoneHash, status) {
-  if (!phoneHash || !status) return;
-  try { localStorage.setItem(customerCacheKey(phoneHash), JSON.stringify(status)); } catch {}
-}
+  <div class="checkout-backdrop hidden" id="checkoutBackdrop" role="presentation" onclick="if(event.target===this)closeCheckout()">
+    <section class="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
+      <div class="checkout-head"><div><span class="eyebrow">ORDER CHECKOUT</span><h2 id="checkoutTitle">تأكيد طلب الباقة</h2></div><button class="close-button" type="button" onclick="closeCheckout()">×</button></div>
+      <div class="selected-plan" id="selectedPlan"></div>
+      <form id="checkoutForm" onsubmit="submitStoreOrder(event)">
+        <div class="form-grid"><label>الاسم الكامل<input id="customerName" autocomplete="name" maxlength="80" placeholder="اكتب اسمك" required></label><label>رقم الموبايل المراد شحنه<input id="customerPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="11" placeholder="01xxxxxxxxx" required></label></div>
+        <div class="first-order-note" id="firstOrderNote">خصم 10 جنيه يُطبق تلقائيًا على كل عملية شحن مدفوعة.</div>
+        <label class="reward-code-field">كود آخر طلب مكتمل للتحقق من مكافآتك (اختياري)<input id="rewardSourceCode" type="text" inputmode="text" maxlength="12" placeholder="اكتب كود طلب سابق من 12 رمزًا"><small>استخدم نفس رقم الموبايل المسجل في الطلب السابق.</small></label>
+        <div class="monthly-option"><label><input type="checkbox" id="monthlySubscription"> <span>ده تجديد اشتراك شهري، وعايز أشارك في عرض 5 شهور متتالية.</span></label></div>
+        <div class="payment-heading">اختار طريقة الدفع</div>
+        <div class="payment-options">
+          <label class="payment-option selected"><input type="radio" name="paymentMethod" value="instapay" checked><span class="pay-logo insta-logo">IP</span><b>InstaPay</b><small>إنستا باي</small></label>
+          <label class="payment-option"><input type="radio" name="paymentMethod" value="vodafone_cash"><span class="pay-logo vodafone-logo">V</span><b>Vodafone Cash</b><small>فودافون كاش</small></label>
+        </div>
+        <div class="transfer-panel" id="transferPanel"></div>
+        <div class="receipt-upload" id="whatsappReceiptNote"><span class="upload-symbol">↗</span><b>إرسال إيصال التحويل عبر واتساب</b><small>بعد تسجيل الطلب، افتح واتساب من زر الإرسال وأرفق صورة الإيصال يدويًا داخل المحادثة.</small></div>
+        <label class="free-redeem-toggle hidden" id="freeRedeemWrap"><input type="checkbox" id="redeemFreePackage"><span id="freeRedeemText">لديك باقة مجانية متاحة</span></label>
+        <div class="checkout-total"><div><small>السعر الأصلي</small><b id="originalPrice">—</b></div><div><small>الخصم</small><b id="discountAmount">—</b></div><div class="total-due"><small>المطلوب تحويله</small><strong id="amountDue">—</strong></div></div>
+        <p class="payment-disclaimer">إرسال الإيصال لا يعني تأكيد الدفع. سنراجع وصول المبلغ إلى حسابنا أولًا ثم نحدّث حالة الطلب.</p>
+        <button class="btn btn-submit" id="submitOrderButton" type="submit">إرسال الطلب <span>←</span></button>
+        <div class="checkout-error" id="checkoutError" role="alert"></div>
+      </form>
+    </section>
+  </div>
 
-async function loadRewardsForPhone(phone, code) {
-  const normalized = normalizePhone(phone);
-  if (!validEgyptianMobile(normalized)) throw new Error('اكتب رقم موبايل مصري صحيح أولًا.');
-  const normalizedCode = String(code || '').trim().toUpperCase();
-  if (!validOrderCode(normalizedCode)) throw new Error('اكتب كود آخر طلب مكتمل المكوّن من 12 رمزًا.');
-  if (!storeDb || !storeFs) throw new Error('خدمة المكافآت غير جاهزة حاليًا.');
-  const snap = await storeFs.getDoc(storeFs.doc(storeDb, 'storeOrderPublicStatus', normalizedCode));
-  if (!snap.exists()) throw new Error('لم نعثر على طلب بهذا الكود.');
-  const publicOrder = snap.data();
-  const phoneHash = await hashPhone(normalized);
-  // Public tracking docs expose only the last four digits, never a hash of the
-  // complete phone number (the Egyptian mobile-number space is enumerable).
-  if (!publicOrder.phoneLast4 || publicOrder.phoneLast4 !== normalized.slice(-4)) throw new Error('كود الطلب غير مرتبط برقم الموبايل ده. راجع الرقم والكود.');
-  if (publicOrder.status !== 'completed' || !publicOrder.rewardSummary) throw new Error('المكافآت تظهر بعد اكتمال تنفيذ الطلب.');
-  customerPhoneHash = phoneHash;
-  customerStatus = publicOrder.rewardSummary;
-  saveCachedCustomerStatus(phoneHash, customerStatus);
-  try { localStorage.setItem('flexiNetLastRewardOrderCode', normalizedCode); } catch {}
-  return customerStatus;
-}
+  <div class="success-backdrop hidden" id="successBackdrop"><section class="success-card"><div class="success-check">✓</div><span class="eyebrow">ORDER RECEIVED</span><h2>طلبك وصل بنجاح</h2><p>تم تسجيل الطلب. اضغط الزر لإرسال تفاصيله على واتساب، ثم أرفق صورة إيصال التحويل داخل المحادثة.</p><div class="order-code-box"><small>كود الطلب</small><strong id="successOrderCode">—</strong><button type="button" onclick="copyOrderCode()">نسخ</button></div><div class="success-actions"><button class="btn btn-glow" type="button" onclick="sendReceiptWhatsApp()">إرسال تفاصيل الطلب على واتساب</button><button class="btn btn-secondary" type="button" onclick="goTrackOrder()">تابع الطلب</button><button class="btn btn-secondary" type="button" onclick="closeSuccess()">العودة للمتجر</button></div></section></div>
 
-async function refreshCustomerStatus() {
-  const phone = normalizePhone($('customerPhone')?.value);
-  if (!validEgyptianMobile(phone)) {
-    customerStatus = null;
-    customerPhoneHash = '';
-    renderCheckoutTotals();
-    return;
-  }
-  try {
-    customerPhoneHash = await hashPhone(phone);
-    customerStatus = readCachedCustomerStatus(customerPhoneHash);
-    const code = String($('rewardSourceCode')?.value || '').trim().toUpperCase();
-    if (code) {
-      try {
-        const latest = await loadRewardsForPhone(phone, code);
-        customerStatus = { ...latest, verifiedForSession: true };
-      } catch (lookupError) {
-        customerStatus = { ...readCachedCustomerStatus(customerPhoneHash), lookupFailed: true, verifiedForSession: false, lookupMessage: lookupError.message };
-      }
-    }
-    renderCheckoutTotals();
-  } catch (error) {
-    console.error('Customer status cache failed', error);
-    customerStatus = { lookupFailed: true };
-    customerPhoneHash = '';
-    renderCheckoutTotals();
-    $('checkoutError').textContent = 'تعذر قراءة حالة المكافآت المحفوظة على هذا الجهاز.';
-  }
-}
-
-function openCheckout(gb) {
-  selectedPackage = STORE_PACKAGES.find(plan => plan.gb === Number(gb)) || null;
-  baseSelectedPackage = selectedPackage;
-  if (!selectedPackage) return;
-  $('checkoutError').textContent = '';
-  $('customerName').value = '';
-  $('customerPhone').value = '';
-  $('rewardSourceCode').value = ''; // Never prefill a prior customer's reward code on a shared device.
-  $('monthlySubscription').checked = false;
-  $('redeemFreePackage').checked = false;
-  currentTransferMethod = 'instapay';
-  document.querySelector('input[name="paymentMethod"][value="instapay"]').checked = true;
-  document.querySelectorAll('.payment-option').forEach(item => item.classList.toggle('selected', item.querySelector('input').value === currentTransferMethod));
-  $('checkoutBackdrop').classList.remove('hidden');
-  document.body.style.overflow = 'hidden';
-  $('selectedPlan').innerHTML = `<div><span class="eyebrow">الباقة المختارة</span><strong>${selectedPackage.gb} GB</strong></div><span>${moneyText(selectedPackage.price)}</span>`;
-  customerStatus = null;
-  customerPhoneHash = '';
-  renderCheckoutTotals();
-  renderTransferPanel();
-  setTimeout(() => $('customerName').focus(), 100);
-}
-
-function closeCheckout() {
-  $('checkoutBackdrop')?.classList.add('hidden');
-  document.body.style.overflow = '';
-}
-
-function renderCheckoutTotals() {
-  if (!selectedPackage) return;
-  const rewardCodeVerified = customerStatus?.verifiedForSession === true;
-  const redeemed = Boolean($('redeemFreePackage')?.checked && rewardCodeVerified && Number(customerStatus?.freePackagesAvailable || 0) > 0);
-  // Every paid top-up gets the same fixed discount; free reward redemptions are already free.
-  const discount = redeemed ? 0 : Math.min(PER_ORDER_DISCOUNT, Number(selectedPackage.price) || 0);
-  const due = redeemed ? 0 : Math.max(0, selectedPackage.price - discount);
-  $('originalPrice').textContent = moneyText(selectedPackage.price);
-  $('discountAmount').textContent = redeemed ? 'مكافأة مجانية' : discount ? `-${moneyText(discount)}` : '0 جنيه';
-  $('amountDue').textContent = moneyText(due);
-  $('firstOrderNote').textContent = redeemed
-    ? '🎁 سيتم استخدام مكافأة مجانية من رصيدك بعد مراجعتها.'
-    : 'خصم ثابت 10 جنيه بيتطبق تلقائيًا على كل عملية شحن مدفوعة.';
-  const receiptNote = $('whatsappReceiptNote');
-  if (receiptNote) receiptNote.textContent = redeemed
-    ? 'هذه باقة مجانية؛ لا يلزم تحويل أو إرسال إيصال.'
-    : 'بعد إرسال الطلب، افتح واتساب واضغط إرفاق لإرسال صورة إيصال التحويل يدويًا.';
-  const freeWrap = $('freeRedeemWrap');
-  const freeCount = Number(customerStatus?.freePackagesAvailable || 0);
-  const canRedeem = rewardCodeVerified && freeCount > 0 && validOrderCode($('rewardSourceCode')?.value);
-  freeWrap.classList.toggle('hidden', !canRedeem);
-  if (!canRedeem) $('redeemFreePackage').checked = false;
-  if (canRedeem) {
-    const size = Number(customerStatus?.lastCompletedPackageGb || selectedPackage.gb);
-    $('freeRedeemText').textContent = `استخدم باقتك المجانية المتاحة (${size} جيجا) — رصيدك ${freeCount}`;
-    if (redeemed && selectedPackage.gb !== size) {
-      // The free bundle follows the last paid bundle size, matching the published offer terms.
-      $('redeemFreePackage').checked = false;
-    }
-  }
-  document.querySelectorAll('.payment-option').forEach(item => item.classList.toggle('disabled', due === 0));
-  document.querySelector('.payment-options').classList.toggle('hidden', due === 0);
-  document.querySelector('.payment-heading').classList.toggle('hidden', due === 0);
-  renderTransferPanel();
-}
-
-function handleFreeRedemptionToggle() {
-  if ($('redeemFreePackage').checked && (!validOrderCode($('rewardSourceCode')?.value) || customerStatus?.verifiedForSession !== true)) {
-    $('redeemFreePackage').checked = false;
-    showStoreToast('اكتب رقم الموبايل وكود آخر طلب مكتمل للتحقق من المكافأة.');
-  }
-  if ($('redeemFreePackage').checked && Number(customerStatus?.freePackagesAvailable || 0) > 0) {
-    const size = Number(customerStatus?.lastCompletedPackageGb || 0);
-    const matching = STORE_PACKAGES.find(plan => plan.gb === size);
-    if (matching) {
-      selectedPackage = matching;
-      $('selectedPlan').innerHTML = `<div><span class="eyebrow">مكافأتك المجانية</span><strong>${matching.gb} GB</strong></div><span>مجانا</span>`;
-    } else {
-      $('redeemFreePackage').checked = false;
-      showStoreToast('لم نتمكن من تحديد حجم آخر باقة؛ تواصل مع الدعم.');
-    }
-  } else if (!$('redeemFreePackage').checked && baseSelectedPackage) {
-    selectedPackage = baseSelectedPackage;
-    $('selectedPlan').innerHTML = `<div><span class="eyebrow">الباقة المختارة</span><strong>${selectedPackage.gb} GB</strong></div><span>${moneyText(selectedPackage.price)}</span>`;
-  }
-  renderCheckoutTotals();
-}
-
-function renderTransferPanel() {
-  const method = $('redeemFreePackage')?.checked && Number(customerStatus?.freePackagesAvailable || 0) > 0 ? 'free' : currentTransferMethod;
-  const host = $('transferPanel');
-  if (!host) return;
-  if (method === 'free') {
-    host.innerHTML = '<b>طلب مكافأة مجانية</b><div class="transfer-value"><strong>لا يلزم تحويل مبلغ لهذه الباقة.</strong></div><small>سيتم مراجعة رصيد المكافآت قبل التنفيذ.</small>';
-    return;
-  }
-  const payment = STORE_PAYMENTS[method];
-  host.innerHTML = `<b>حوّل المبلغ إلى ${payment.label}</b><div class="transfer-value"><strong>${safeText(payment.account)}</strong><button class="copy-transfer" type="button" onclick="copyTransferAccount('${payment.account}')">نسخ</button></div>${payment.link ? `<a class="transfer-link" href="${payment.link}" target="_blank" rel="noopener">فتح رابط InstaPay</a>` : '<small>حوّل المبلغ على رقم فودافون كاش الموضح أعلاه.</small>'}`;
-}
-
-async function copyTransferAccount(value) {
-  try { await navigator.clipboard.writeText(value); showStoreToast('تم نسخ بيانات التحويل.'); }
-  catch { showStoreToast('تعذر النسخ التلقائي؛ انسخ الرقم يدويًا.'); }
-}
-
-
-async function submitStoreOrder(event) {
-  event.preventDefault();
-  const button = $('submitOrderButton');
-  const error = $('checkoutError');
-  error.textContent = '';
-  if (!storeDb || !storeFs) return error.textContent = 'خدمة الطلبات غير جاهزة. حدّث الصفحة أو تواصل مع الدعم.';
-  if (!selectedPackage) return error.textContent = 'اختار الباقة أولًا.';
-  const customerName = $('customerName').value.trim();
-  const customerPhone = normalizePhone($('customerPhone').value);
-  if (customerName.length < 2) return error.textContent = 'اكتب اسمك بشكل صحيح.';
-  if (!validEgyptianMobile(customerPhone)) return error.textContent = 'اكتب رقم موبايل مصري صحيح مكوّن من 11 رقمًا.';
-
-  // Open a tab during the real submit click so the browser does not block
-  // the WhatsApp handoff after the asynchronous Firestore save completes.
-  let whatsappPopup = null;
-  try { whatsappPopup = window.open('about:blank', '_blank'); } catch (popupError) {
-    console.warn('Could not pre-open WhatsApp tab', popupError);
-  }
-  const closePendingWhatsApp = () => {
-    try { if (whatsappPopup && !whatsappPopup.closed) whatsappPopup.close(); } catch {}
-  };
-
-  const latestHash = await hashPhone(customerPhone);
-  customerPhoneHash = latestHash;
-  customerStatus = readCachedCustomerStatus(latestHash);
-  const rewardSourceCode = String($('rewardSourceCode')?.value || '').trim().toUpperCase();
-  if (rewardSourceCode) {
-    try {
-      const latest = await loadRewardsForPhone(customerPhone, rewardSourceCode);
-      customerStatus = { ...latest, verifiedForSession: true };
-    } catch (lookupError) {
-      closePendingWhatsApp();
-      if ($('redeemFreePackage').checked) return error.textContent = lookupError.message;
-      return error.textContent = lookupError.message + ' أو امسح الكود وأرسل طلبًا عاديًا.';
-    }
-  }
-  renderCheckoutTotals();
-  const freeRedemption = Boolean($('redeemFreePackage').checked && Number(customerStatus?.freePackagesAvailable || 0) > 0);
-  if ($('redeemFreePackage').checked && (!freeRedemption || !validOrderCode(rewardSourceCode))) {
-    closePendingWhatsApp();
-    return error.textContent = 'لا يمكن تأكيد المكافأة. اكتب كود آخر طلب مكتمل وتأكد من وجود رصيد مجاني.';
-  }
-  if (freeRedemption) {
-    const allowedGb = Number(customerStatus?.lastCompletedPackageGb || selectedPackage.gb);
-    if (selectedPackage.gb !== allowedGb) {
-      closePendingWhatsApp();
-      return error.textContent = `المكافأة المجانية تكون بحجم آخر باقة مدفوعة (${allowedGb} جيجا).`;
-    }
-  }
-  const orderDiscount = freeRedemption ? 0 : Math.min(PER_ORDER_DISCOUNT, Number(selectedPackage.price) || 0);
-  const totalDue = freeRedemption ? 0 : Math.max(0, selectedPackage.price - orderDiscount);
-  const method = document.querySelector('input[name="paymentMethod"]:checked')?.value || 'instapay';
-
-  button.disabled = true;
-  button.textContent = 'جارٍ إرسال الطلب…';
-  try {
-    const orderCode = generateOrderCode();
-    const orderRef = storeFs.doc(storeDb, 'storeOrders', orderCode);
-    const publicStatusRef = storeFs.doc(storeDb, 'storeOrderPublicStatus', orderCode);
-    const data = {
-      orderCode,
-      customerName,
-      customerPhone,
-      rewardSourceCode: freeRedemption ? rewardSourceCode : '',
-      packageGb: selectedPackage.gb,
-      packagePrice: selectedPackage.price,
-      orderDiscount,
-      discountType: freeRedemption ? 'free_reward' : 'per_order',
-      // Keep the legacy field at zero so older order records remain distinguishable.
-      welcomeDiscount: 0,
-      totalDue,
-      paymentMethod: freeRedemption ? 'reward' : method,
-      paymentStatus: freeRedemption ? 'not_required' : 'pending_verification',
-      receiptPath: '',
-      isFreeRedemption: freeRedemption,
-      monthlySubscription: !freeRedemption && $('monthlySubscription').checked,
-      status: 'pending_review',
-      source: 'Flexi Net Store',
-      createdAt: storeFs.serverTimestamp()
-    };
-    const batch = storeFs.writeBatch(storeDb);
-    batch.set(orderRef, data);
-    batch.set(publicStatusRef, {
-      orderCode,
-      status: 'pending_review',
-      packageGb: data.packageGb,
-      totalDue: data.totalDue,
-      phoneLast4: customerPhone.slice(-4),
-      createdAt: storeFs.serverTimestamp()
-    });
-    await batch.commit();
-    lastOrderCode = orderCode;
-    $('successOrderCode').textContent = orderCode;
-    const whatsappText = [
-      'مرحبًا، أرسلت طلبًا جديدًا من Flexi Net Store.',
-      `كود الطلب: ${orderCode}`,
-      `الاسم: ${customerName}`,
-      `رقم الشحن: ${customerPhone}`,
-      `الباقة: ${selectedPackage.gb} جيجا`,
-      `السعر الأصلي: ${moneyText(selectedPackage.price)}`,
-      `الخصم: ${freeRedemption ? 'باقة مجانية' : moneyText(orderDiscount)}`,
-      `المطلوب: ${moneyText(totalDue)}`,
-      `طريقة الدفع: ${freeRedemption ? 'مكافأة مجانية' : (STORE_PAYMENTS[method]?.label || method)}`,
-      freeRedemption ? 'هذا طلب مكافأة مجانية ولا يحتاج إيصال تحويل.' : 'سأرفق صورة إيصال التحويل في هذه المحادثة.'
-    ].join('\n');
-    lastWhatsAppOrderUrl = `${WHATSAPP_URL}?text=${encodeURIComponent(whatsappText)}`;
-    try { localStorage.setItem('flexiNetLastRewardOrderCode', orderCode); } catch {}
-    // Navigate the tab opened on submit. The success-screen button remains as
-    // a fallback in case the browser blocks or closes the new tab.
-    try {
-      if (whatsappPopup && !whatsappPopup.closed) {
-        whatsappPopup.location.href = lastWhatsAppOrderUrl;
-        whatsappPopup.opener = null;
-      }
-    } catch (whatsappError) {
-      console.warn('Automatic WhatsApp handoff failed; use the success-screen button', whatsappError);
-    }
-    closeCheckout();
-    $('successBackdrop').classList.remove('hidden');
-    $('trackCode').value = orderCode;
-  } catch (submitError) {
-    closePendingWhatsApp();
-    console.error('Flexi Net Store order submission failed', submitError);
-    error.textContent = submitError?.code === 'permission-denied'
-      ? 'قواعد Firestore لم تسمح بإنشاء الطلب. راجع قواعد المتجر قبل المحاولة مرة أخرى.'
-      : 'تعذر إرسال الطلب الآن. تأكد من الإنترنت وحاول مرة أخرى.';
-  } finally {
-    button.disabled = false;
-    button.innerHTML = 'إرسال الطلب <span>←</span>';
-  }
-}
-
-function paymentStatusLabel(status) {
-  const labels = { pending_review: 'بانتظار مراجعة الإيصال', payment_verified: 'تم تأكيد الدفع — جاري التنفيذ', completed: 'تم تنفيذ الطلب', rejected: 'الطلب مرفوض — تواصل مع الدعم' };
-  return labels[status] || 'حالة غير معروفة';
-}
-
-async function trackOrder(event) {
-  event.preventDefault();
-  const code = String($('trackCode').value || '').trim().toUpperCase();
-  const host = $('trackResult');
-  host.innerHTML = '';
-  if (!validOrderCode(code)) return host.textContent = 'اكتب كود الطلب المكوّن من 12 رمزًا.';
-  if (!storeDb || !storeFs) return host.textContent = 'خدمة متابعة الطلب غير جاهزة.';
-  try {
-    const snap = await storeFs.getDoc(storeFs.doc(storeDb, 'storeOrderPublicStatus', code));
-    if (!snap.exists()) return host.textContent = 'لم نعثر على طلب بهذا الكود. راجع الكود وحاول مرة أخرى.';
-    const order = snap.data();
-    if (order.rewardSummary) { try { localStorage.setItem('flexiNetLastRewardOrderCode', code); } catch {} }
-    host.innerHTML = `<div class="track-state"><strong>${safeText(paymentStatusLabel(order.status))}</strong><small>كود الطلب: ${safeText(code)} · الباقة: ${safeText(order.packageGb)} جيجا · المبلغ: ${moneyText(order.totalDue)}</small>${order.rewardSummary ? `<small>مكافآتك: ${Number(order.rewardSummary.paidPackagesTowardFree || 0)}/5 باقات · ${Number(order.rewardSummary.monthlyStreak || 0)}/5 شهور · ${Number(order.rewardSummary.freePackagesAvailable || 0)} باقة مجانية</small>` : ''}</div>`;
-  } catch (error) {
-    console.error(error);
-    host.textContent = 'تعذر جلب حالة الطلب. حاول مرة أخرى.';
-  }
-}
-
-async function lookupRewards(event) {
-  event.preventDefault();
-  const code = String($('rewardCode').value || '').trim().toUpperCase();
-  const phone = normalizePhone($('rewardPhone').value);
-  const host = $('rewardLookupResult');
-  host.innerHTML = '';
-  if (!validEgyptianMobile(phone)) return host.textContent = 'اكتب رقم الموبايل المصري المرتبط بالطلبات.';
-  if (!validOrderCode(code)) return host.textContent = 'اكتب كود طلب صحيحًا مكوّنًا من 12 رمزًا.';
-  try {
-    const status = await loadRewardsForPhone(phone, code);
-    host.innerHTML = `<div class="lookup-card"><div class="lookup-stat"><small>الباقات للهدية التالية</small><b>${Number(status.paidPackagesTowardFree || 0)}/5</b></div><div class="lookup-stat"><small>شهور متتالية</small><b>${Number(status.monthlyStreak || 0)}/5</b></div><div class="lookup-stat"><small>باقات مجانية متاحة</small><b>${Number(status.freePackagesAvailable || 0)}</b></div></div><p class="muted">خصم 10 جنيه يُطبق تلقائيًا على كل عملية شحن مدفوعة.</p>`;
-  } catch (error) {
-    console.error(error);
-    host.textContent = error.message || 'تعذر قراءة المكافآت حاليًا. حاول مرة أخرى.';
-  }
-}
-
-function sendReceiptWhatsApp() {
-  if (!lastWhatsAppOrderUrl) return showStoreToast('رابط واتساب غير جاهز. أعد إرسال الطلب أو تواصل مع الدعم.');
-  const whatsappWindow = window.open(lastWhatsAppOrderUrl, '_blank');
-  if (whatsappWindow) {
-    whatsappWindow.opener = null;
-  } else {
-    showStoreToast('المتصفح منع فتح نافذة جديدة؛ سيتم فتح واتساب في نفس الصفحة.');
-    window.location.href = lastWhatsAppOrderUrl;
-  }
-}
-
-function copyOrderCode() {
-  if (!lastOrderCode) return;
-  navigator.clipboard?.writeText(lastOrderCode).then(() => showStoreToast('تم نسخ كود الطلب.')).catch(() => showStoreToast(`كود طلبك: ${lastOrderCode}`));
-}
-function goTrackOrder() {
-  $('successBackdrop').classList.add('hidden');
-  showStoreView('track');
-  $('trackCode').value = lastOrderCode;
-  $('trackForm').requestSubmit();
-}
-function closeSuccess() { $('successBackdrop').classList.add('hidden'); }
-
-function initPaymentOptions() {
-  document.querySelectorAll('input[name="paymentMethod"]').forEach(input => input.addEventListener('change', () => {
-    currentTransferMethod = input.value;
-    document.querySelectorAll('.payment-option').forEach(item => item.classList.toggle('selected', item.querySelector('input').checked));
-    renderTransferPanel();
-  }));
-  $('redeemFreePackage')?.addEventListener('change', handleFreeRedemptionToggle);
-  $('customerPhone')?.addEventListener('change', refreshCustomerStatus);
-  $('customerPhone')?.addEventListener('blur', refreshCustomerStatus);
-  $('rewardSourceCode')?.addEventListener('change', refreshCustomerStatus);
-  $('rewardSourceCode')?.addEventListener('blur', refreshCustomerStatus);
-}
-
-async function initStoreFirebase() {
-  const config = window.FIREBASE_CONFIG || {};
-  if (!config.apiKey || !config.projectId || !config.appId) {
-    showStoreToast('إعداد Firebase غير مكتمل.');
-    return;
-  }
-  try {
-    const [appSdk, firestoreSdk] = await Promise.all([
-      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
-      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js')
-    ]);
-    const app = appSdk.initializeApp(config, 'FlexiNetStore');
-    storeDb = firestoreSdk.getFirestore(app);
-    storeFs = { ...firestoreSdk };
-    document.body.dataset.firebase = 'ready';
-  } catch (error) {
-    console.error('Store Firebase initialization failed', error);
-    showStoreToast('تعذر تشغيل خدمة الطلبات. حدّث الصفحة أو تواصل مع الدعم.');
-  }
-}
-
-window.showStoreView = showStoreView;
-window.openCheckout = openCheckout;
-window.closeCheckout = closeCheckout;
-window.submitStoreOrder = submitStoreOrder;
-window.trackOrder = trackOrder;
-window.lookupRewards = lookupRewards;
-window.copyTransferAccount = copyTransferAccount;
-window.copyOrderCode = copyOrderCode;
-window.sendReceiptWhatsApp = sendReceiptWhatsApp;
-window.goTrackOrder = goTrackOrder;
-window.closeSuccess = closeSuccess;
-
-renderPackages();
-initPaymentOptions();
-initStoreFirebase();
-
-const params = new URLSearchParams(location.search);
-const trackParam = params.get('track');
-if (trackParam) { showStoreView('track'); $('trackCode').value = trackParam.toUpperCase(); $('trackForm').requestSubmit(); }
+  <div class="toast-store" id="storeToast" role="status"></div>
+</body>
+</html>

@@ -150,26 +150,20 @@ form.addEventListener('submit', async event => {
   finally { submit.disabled = false; submit.textContent = mode === 'signup' ? 'إنشاء الحساب' : 'تسجيل الدخول'; }
 });
 
-async function hashStoreCustomerPhone(phone) {
-  if (!globalThis.crypto?.subtle) throw new Error('تعذر إنشاء مفتاح مكافآت العميل على هذا المتصفح.');
-  const normalized = String(phone || '').replace(/\D/g, '');
-  if (!/^01[0125]\d{8}$/.test(normalized)) throw new Error('رقم هاتف العميل غير صالح لتحديث المكافآت.');
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalized));
-  return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
-}
-
 async function initializeFirebaseAuth() {
   if (!configured) {
     console.warn('Firebase is not configured. Auth UI is ready, but real sign-in requires firebase-config.js.');
     return;
   }
   try {
-    const [appSdk, authSdk, fsSdk] = await Promise.all([
+    const [appSdk, authSdk, fsSdk, storageSdk] = await Promise.all([
       import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
       import('https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'),
-      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js')
+      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js'),
+      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js')
     ]);
     const firebaseApp = appSdk.initializeApp(config);
+    const storage = storageSdk.getStorage(firebaseApp);
     auth = authSdk.getAuth(firebaseApp);
     sdk = authSdk;
     // Keep the user's Firebase session across refreshes and browser restarts.
@@ -283,6 +277,11 @@ async function initializeFirebaseAuth() {
           onData(snapshot.docs.map(item => ({ id: item.id, ...item.data() })));
         }, onError);
       },
+      async getReceiptUrl(path) {
+        this.assertAdmin();
+        if (!path || typeof path !== 'string') throw new Error('مسار الإيصال غير صالح.');
+        return await storageSdk.getDownloadURL(storageSdk.ref(storage, path));
+      },
       async setPaymentVerified(orderId) {
         this.assertAdmin();
         const orderRef = fsSdk.doc(firestore, 'storeOrders', orderId);
@@ -314,8 +313,7 @@ async function initializeFirebaseAuth() {
           let claimRef = null;
           let claimSnap = null;
           let customerSnap = null;
-          const isLegacyWelcomeOrder = order.orderDiscount == null && Number(order.welcomeDiscount || 0) > 0;
-          if (isLegacyWelcomeOrder && order.phoneHash) {
+          if (Number(order.welcomeDiscount || 0) > 0 && order.phoneHash) {
             claimRef = fsSdk.doc(firestore, 'storeWelcomeClaims', order.phoneHash);
             const customerRef = fsSdk.doc(firestore, 'storeCustomerStatus', order.phoneHash);
             claimSnap = await transaction.get(claimRef);
@@ -345,13 +343,9 @@ async function initializeFirebaseAuth() {
           if (!order.isFreeRedemption && Number(order.totalDue || 0) > 0 && order.paymentStatus !== 'verified') {
             throw new Error('أكد وصول المبلغ أولًا، ثم نفّذ الباقة.');
           }
-          // Legacy orders already carry a phone hash. New WhatsApp-receipt orders
-          // intentionally omit it; derive it here in the authenticated admin context.
-          const customerPhoneHash = /^[a-f0-9]{64}$/.test(String(order.phoneHash || ''))
-            ? order.phoneHash
-            : await hashStoreCustomerPhone(order.customerPhone);
-          const customerRef = fsSdk.doc(firestore, 'storeCustomerStatus', customerPhoneHash);
-          const welcomeClaimRef = fsSdk.doc(firestore, 'storeWelcomeClaims', customerPhoneHash);
+          if (!order.phoneHash || !/^[a-f0-9]{64}$/.test(order.phoneHash)) throw new Error('بيانات العميل غير مكتملة؛ لا يمكن تحديث المكافآت بأمان.');
+          const customerRef = fsSdk.doc(firestore, 'storeCustomerStatus', order.phoneHash);
+          const welcomeClaimRef = fsSdk.doc(firestore, 'storeWelcomeClaims', order.phoneHash);
           const customerSnap = await transaction.get(customerRef);
           const welcomeClaimSnap = await transaction.get(welcomeClaimRef);
           const customer = customerSnap.exists() ? customerSnap.data() : {};
@@ -367,18 +361,15 @@ async function initializeFirebaseAuth() {
             if (freePackagesAvailable < 1) throw new Error('لا توجد مكافأة مجانية متاحة لهذا الرقم. راجع تقدم العميل قبل التنفيذ.');
             freePackagesAvailable -= 1;
           } else {
-            const isLegacyWelcomeOrder = order.orderDiscount == null && Number(order.welcomeDiscount || 0) > 0;
-            if (isLegacyWelcomeOrder) {
-              if (welcomeDiscountUsed) throw new Error('هذا الطلب القديم يحمل خصم أول طلب سبق استخدامه. راجع الطلب قبل اعتماده.');
+            if (Number(order.welcomeDiscount || 0) > 0) {
+              if (welcomeDiscountUsed) throw new Error('هذا الرقم استخدم خصم أول طلب بالفعل. لا تعتمد الطلب قبل مراجعة فرق السعر أو رفضه.');
               if (!welcomeClaimSnap.exists() || welcomeClaimSnap.data().orderCode !== order.orderCode || welcomeClaimSnap.data().status !== 'reserved') {
-                throw new Error('حجز خصم أول طلب القديم غير موجود أو مرتبط بطلب آخر. راجع الطلب قبل اعتماده.');
+                throw new Error('حجز خصم أول طلب غير موجود أو مرتبط بطلب آخر. راجع الطلب قبل اعتماده.');
               }
             }
-            if (order.orderDiscount != null && Number(order.orderDiscount) !== (order.isFreeRedemption ? 0 : 10)) {
-              throw new Error('قيمة خصم الطلب غير صحيحة. راجع الطلب قبل اعتماده.');
-            }
-            // Only historical one-time welcome-discount orders consume this legacy flag.
-            if (isLegacyWelcomeOrder) welcomeDiscountUsed = true;
+            // The first paid and completed purchase consumes first-order eligibility,
+            // even if the customer did not receive the discount in that order.
+            welcomeDiscountUsed = true;
             paidPackagesTowardFree += 1;
             if (paidPackagesTowardFree >= 5) {
               paidPackagesTowardFree = 0;
@@ -405,12 +396,7 @@ async function initializeFirebaseAuth() {
             lastCompletedPackageGb = Number(order.packageGb || 0);
           }
 
-          // Only legacy pending 25 EGP welcome-discount orders use the old one-time claim.
-          // New 10 EGP per-order discounts must not create or consume a one-time claim.
-          const isLegacyWelcomeOrder = !order.isFreeRedemption
-            && order.orderDiscount == null
-            && Number(order.welcomeDiscount || 0) > 0;
-          if (isLegacyWelcomeOrder) {
+          if (!order.isFreeRedemption) {
             if (welcomeClaimSnap.exists()) {
               const existingClaim = welcomeClaimSnap.data();
               if (existingClaim.status !== 'used') {
@@ -421,7 +407,7 @@ async function initializeFirebaseAuth() {
               }
             } else {
               transaction.set(welcomeClaimRef, {
-                phoneHash: customerPhoneHash, orderCode: order.orderCode, status: 'used',
+                phoneHash: order.phoneHash, orderCode: order.orderCode, status: 'used',
                 createdAt: fsSdk.serverTimestamp(), usedAt: fsSdk.serverTimestamp()
               });
             }
