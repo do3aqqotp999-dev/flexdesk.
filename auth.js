@@ -9,6 +9,20 @@ const switchText = document.getElementById('authSwitchText');
 const switchButton = document.getElementById('authSwitch');
 const forgotButton = document.getElementById('forgotPassword');
 const passwordInput = document.getElementById('authPassword');
+const emailInput = document.getElementById('authEmail');
+const rememberButton = document.getElementById('rememberCredentialsButton');
+const rememberMark = document.getElementById('rememberCredentialsMark');
+const rememberHelp = document.getElementById('rememberCredentialsHelp');
+const REMEMBER_EMAIL_KEY = 'flexdesk.rememberedEmail.v1';
+const REMEMBER_ENABLED_KEY = 'flexdesk.rememberCredentials.v1';
+let rememberCredentials = false;
+
+try {
+  rememberCredentials = localStorage.getItem(REMEMBER_ENABLED_KEY) === 'yes';
+  if (rememberCredentials) emailInput.value = localStorage.getItem(REMEMBER_EMAIL_KEY) || '';
+} catch (error) {
+  console.warn('Remembered email is unavailable in this browser', error);
+}
 const config = window.FIREBASE_CONFIG || {};
 const configured = Boolean(config.apiKey && !config.apiKey.includes('PASTE_') && config.projectId && !config.projectId.includes('PASTE_') && config.appId && !config.appId.includes('PASTE_'));
 let sdk = null;
@@ -17,6 +31,62 @@ let firestore = null;
 const ADMIN_EMAIL = 'do3aqqotp999@gmail.com';
 
 function setError(message) { errorBox.textContent = message || ''; }
+function renderRememberButton() {
+  if (!rememberButton) return;
+  rememberButton.classList.toggle('is-enabled', rememberCredentials);
+  rememberButton.setAttribute('aria-pressed', String(rememberCredentials));
+  if (rememberMark) rememberMark.textContent = rememberCredentials ? '✓' : '○';
+  if (rememberHelp) rememberHelp.textContent = rememberCredentials
+    ? 'تم تذكّر البريد على هذا الجهاز. بعد تسجيل الدخول، اسمح للمتصفح بحفظ كلمة المرور بأمان.'
+    : 'يحفظ البريد على هذا الجهاز، ويتيح للمتصفح حفظ كلمة المرور في مدير كلمات المرور الآمن.';
+}
+function setRememberCredentials(enabled) {
+  rememberCredentials = Boolean(enabled);
+  try {
+    if (rememberCredentials) {
+      const email = emailInput.value.trim();
+      if (!email) {
+        rememberCredentials = false;
+        setError('اكتب البريد الإلكتروني أولًا، ثم اضغط «تذكّر بيانات الدخول».');
+        renderRememberButton();
+        emailInput.focus();
+        return;
+      }
+      localStorage.setItem(REMEMBER_ENABLED_KEY, 'yes');
+      localStorage.setItem(REMEMBER_EMAIL_KEY, email);
+    } else {
+      localStorage.removeItem(REMEMBER_ENABLED_KEY);
+      localStorage.removeItem(REMEMBER_EMAIL_KEY);
+    }
+  } catch (error) {
+    console.warn('Could not update remembered email', error);
+    setError('المتصفح منع حفظ البريد على هذا الجهاز. يمكنك استخدام مدير كلمات المرور في المتصفح.');
+  }
+  renderRememberButton();
+}
+rememberButton?.addEventListener('click', () => {
+  setError('');
+  setRememberCredentials(!rememberCredentials);
+});
+emailInput?.addEventListener('change', () => {
+  if (rememberCredentials) {
+    try { localStorage.setItem(REMEMBER_EMAIL_KEY, emailInput.value.trim()); } catch {}
+  }
+});
+async function askBrowserToStoreCredential() {
+  if (!rememberCredentials) return;
+  // Never store the password in app storage. Use the browser's secure
+  // credential manager where supported; standard autocomplete attributes
+  // also allow the browser to offer its normal save-password prompt.
+  try {
+    if ('PasswordCredential' in window && navigator.credentials?.store) {
+      const credential = new PasswordCredential(form);
+      await navigator.credentials.store(credential);
+    }
+  } catch (error) {
+    console.info('Browser password manager did not accept a credential-store request', error);
+  }
+}
 function translateError(error) {
   const code = error?.code || '';
   const messages = {
@@ -42,6 +112,8 @@ function updateMode() {
   switchText.textContent = creating ? 'عندك حساب بالفعل؟' : 'لسه معندكش حساب؟';
   switchButton.textContent = creating ? 'تسجيل الدخول' : 'إنشاء حساب جديد';
   forgotButton.classList.toggle('hidden', creating);
+  rememberButton?.classList.toggle('hidden', creating);
+  if (creating) rememberHelp?.classList.add('hidden'); else rememberHelp?.classList.remove('hidden');
   passwordInput.autocomplete = creating ? 'new-password' : 'current-password';
 }
 switchButton.addEventListener('click', () => { mode = mode === 'signin' ? 'signup' : 'signin'; updateMode(); });
@@ -62,10 +134,14 @@ form.addEventListener('submit', async event => {
     // Firebase's auth-state observer handles profile checks and app entry.
     // Do not initialize the account here as well, otherwise sign-in can race
     // the observer and create duplicate Firestore listeners.
+    if (rememberCredentials) {
+      try { localStorage.setItem(REMEMBER_EMAIL_KEY, email); } catch {}
+    }
     if (mode === 'signup') {
       await sdk.createUserWithEmailAndPassword(auth,email,password);
     } else {
       await sdk.signInWithEmailAndPassword(auth,email,password);
+      await askBrowserToStoreCredential();
     }
   } catch (error) {
     console.error('Sign-in or account data initialization failed', error);
@@ -205,4 +281,5 @@ async function initializeFirebaseAuth() {
   }
 }
 updateMode();
+renderRememberButton();
 initializeFirebaseAuth();

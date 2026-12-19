@@ -12,10 +12,10 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <title>FlexDesk — إدارة WE Flex</title>
-  <link rel="stylesheet" href="./styles.css?v=18">
+  <link rel="stylesheet" href="./styles.css?v=19">
   <script src="./firebase-config.js?v=17"></script>
-  <script defer src="./app.js?v=18"></script>
-  <script type="module" src="./auth.js?v=18"></script>
+  <script defer src="./app.js?v=19"></script>
+  <script type="module" src="./auth.js?v=19"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
@@ -69,12 +69,18 @@
       <div class="auth-eyebrow">مرحبًا بعودتك</div>
       <h1 id="authTitle">تسجيل الدخول</h1>
       <p class="auth-sub" id="authSubtitle">سجّل دخولك بحسابك للوصول إلى بياناتك.</p>
-      <form id="authForm">
+      <form id="authForm" autocomplete="on">
         <label class="input-label" for="authEmail">البريد الإلكتروني (Gmail)</label>
-        <div class="input-wrap"><svg><use href="#i-mail"/></svg><input id="authEmail" type="email" autocomplete="username" placeholder="name@gmail.com" required></div>
+        <div class="input-wrap"><svg><use href="#i-mail"/></svg><input id="authEmail" name="username" type="email" autocomplete="username" placeholder="name@gmail.com" required></div>
         <label class="input-label" for="authPassword">كلمة المرور</label>
-        <div class="input-wrap"><svg><use href="#i-lock"/></svg><input id="authPassword" type="password" autocomplete="current-password" placeholder="أدخل كلمة المرور" minlength="6" required><button class="show-pass" type="button" onclick="togglePassword()" aria-label="إظهار كلمة المرور"><svg><use href="#i-eye"/></svg></button></div>
-        <button class="auth-forgot" id="forgotPassword" type="button">نسيت كلمة المرور؟</button>
+        <div class="input-wrap"><svg><use href="#i-lock"/></svg><input id="authPassword" name="password" type="password" autocomplete="current-password" placeholder="أدخل كلمة المرور" minlength="6" required><button class="show-pass" type="button" onclick="togglePassword()" aria-label="إظهار كلمة المرور"><svg><use href="#i-eye"/></svg></button></div>
+        <div class="auth-options-row">
+          <button class="auth-remember-btn" id="rememberCredentialsButton" type="button" aria-pressed="false">
+            <svg><use href="#i-refresh"/></svg><span>تذكّر بيانات الدخول</span><b id="rememberCredentialsMark">○</b>
+          </button>
+          <button class="auth-forgot" id="forgotPassword" type="button">نسيت كلمة المرور؟</button>
+        </div>
+        <p class="auth-remember-help" id="rememberCredentialsHelp">يحفظ البريد على هذا الجهاز، ويتيح للمتصفح حفظ كلمة المرور في مدير كلمات المرور الآمن.</p>
         <div class="auth-error" id="authError" role="alert"></div>
         <button class="btn btn-primary btn-wide" id="authSubmit" type="submit">تسجيل الدخول</button>
       </form>
@@ -87,7 +93,7 @@
 
 <div class="app hidden" id="appRoot">
  <header class="topbar"><div class="shell">
-  <div class="toprow"><div class="brand"><div class="app-logo"><svg><use href="#i-bolt"/></svg></div><div><div class="brandname">FlexDesk</div><div class="brandtag">إدارة خطوط WE Flex</div></div></div><div class="top-actions"><span class="user-email" id="userEmail"></span><button class="iconbtn refresh-button" id="refreshAppButton" type="button" aria-label="تحديث البيانات" title="تحديث البيانات من السحابة" onclick="refreshAppData()"><svg><use href="#i-refresh"/></svg></button><button class="iconbtn" aria-label="الإعدادات" title="الإعدادات" onclick="navigate('settings')"><svg><use href="#i-settings"/></svg></button></div></div>
+  <div class="toprow"><div class="brand"><div class="app-logo"><svg><use href="#i-bolt"/></svg></div><div><div class="brandname">FlexDesk</div><div class="brandtag">إدارة خطوط WE Flex</div></div></div><div class="top-actions"><span class="user-email" id="userEmail"></span><div class="top-tool-stack"><button class="iconbtn" aria-label="الإعدادات" title="الإعدادات" onclick="navigate('settings')"><svg><use href="#i-settings"/></svg></button><button class="iconbtn refresh-button" id="refreshAppButton" type="button" aria-label="تحديث البيانات" title="تحديث البيانات من السحابة" onclick="refreshAppData()"><svg><use href="#i-refresh"/></svg></button></div></div></div>
   <div class="welcome welcome-hero"><div class="welcome-copy"><div class="eyebrow"><svg class="inline-sparkle"><use href="#i-sparkles"/></svg> مساحة عملك</div><h1>كل خطوطك..<br><span>في مكان واحد</span></h1><p>تابع العائلات والباقات والفواتير والمكسب بسهولة.</p><div class="welcome-pills"><span><svg><use href="#i-users"/></svg> عائلاتك</span><span><svg><use href="#i-chart"/></svg> مكسبك</span></div></div><img class="welcome-mascot" src="./mascot.png" alt="شخصية FlexDesk" loading="eager"></div>
  </div></header>
  <main class="shell">

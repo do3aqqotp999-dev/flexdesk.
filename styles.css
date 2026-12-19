@@ -151,3 +151,21 @@ body{background-color:#09091d}
 .admin-verify-actions .btn{font-size:8px;padding:10px 8px}
 .admin-setting-icon{background:linear-gradient(145deg,#7648ec,#2588e8)!important}
 @media(max-width:390px){.admin-user-actions{grid-template-columns:1fr}.admin-summary .btn{font-size:8px;padding:9px}.admin-verify-actions{grid-template-columns:1fr}}
+
+
+/* v19: compact vertical tools stack beside the signed-in email */
+.top-actions{display:flex;align-items:center;gap:9px}
+.top-tool-stack{display:flex;flex-direction:column;align-items:center;gap:7px;flex:none}
+.top-tool-stack .iconbtn{width:36px;height:36px;border-radius:12px}
+@media(max-width:760px){.top-tool-stack{gap:6px}.top-tool-stack .iconbtn{width:34px;height:34px}.user-email{max-width:104px}}
+
+/* v19: explicit remember sign-in preference; password remains in the browser vault */
+.auth-options-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 3px}
+.auth-remember-btn{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(172,146,255,.24);border-radius:11px;background:rgba(255,255,255,.045);color:#d8d0f4;padding:8px 10px;font-size:10px;font-weight:800;min-height:35px}
+.auth-remember-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8}
+.auth-remember-btn b{font-size:13px;color:#a99ad7}
+.auth-remember-btn.is-enabled{background:rgba(104,80,220,.2);border-color:rgba(177,146,255,.58);color:#fff}
+.auth-remember-btn.is-enabled b{color:#83edc3}
+.auth-options-row .auth-forgot{margin:0;white-space:nowrap}
+.auth-remember-help{font-size:9px;line-height:1.7;color:#a99fcf;margin:3px 0 10px;text-align:right}
+.auth-remember-help.hidden{display:none}
