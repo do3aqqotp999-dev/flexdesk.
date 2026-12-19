@@ -1,125 +1,36 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#10051f">
-  <meta name="description" content="Flexi Net Store — اختار باقتك واطلبها بسهولة.">
-  <title>Flexi Net Store — اشحن جيجاتك الآن</title>
-  <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./store.css?v=25">
-  <script src="./firebase-config.js?v=17"></script>
-  <script defer src="./store.js?v=27"></script>
-</head>
-<body>
-  <div class="store-shell">
-    <header class="store-header">
-      <a class="store-brand" href="./store.html" aria-label="Flexi Net Store - الرئيسية">
-        <span class="brand-wifi">◉</span><span class="brand-name">Flexi<span>Net</span><small>STORE</small></span>
-      </a>
-      <nav class="store-nav" aria-label="القائمة الرئيسية">
-        <button class="nav-link active" data-view="shop" onclick="showStoreView('shop')">الرئيسية</button>
-        <button class="nav-link" data-view="rewards" onclick="showStoreView('rewards')">المكافآت</button>
-        <button class="nav-link" data-view="track" onclick="showStoreView('track')">طلباتي</button>
-      </nav>
-      <a class="support-mini" href="https://wa.me/201559522024?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D8%8C%20%D8%B9%D9%86%D8%AF%D9%8A%20%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20Flexi%20Net%20Store" target="_blank" rel="noopener">الدعم</a>
-    </header>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap');
+:root{--bg:#080516;--surface:#17102e;--surface2:#21133e;--border:#56318b;--purple:#9a35fa;--pink:#e545ef;--cyan:#37b8f4;--gold:#ffd34e;--green:#23d88b;--muted:#b4a8ca;--white:#fff;--shadow:0 20px 60px #0009}
+*{box-sizing:border-box}html{scroll-behavior:smooth;background:var(--bg)}body{margin:0;color:var(--white);font-family:'Cairo',system-ui,sans-serif;background:radial-gradient(ellipse at 50% -18%,#4d197d66,transparent 42%),radial-gradient(ellipse at 90% 30%,#14286655,transparent 32%),var(--bg);min-height:100vh;padding-bottom:50px}button,input{font:inherit}button,a{touch-action:manipulation}.hidden{display:none!important}.store-shell{width:min(1100px,100%);margin:auto;padding:0 22px}.store-header{height:82px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #a45aff24}.store-brand{display:flex;align-items:center;gap:8px;color:white;text-decoration:none;min-width:160px}.brand-wifi{font-size:28px;color:#de4bff;text-shadow:0 0 20px #bd47ff}.brand-name{font-weight:950;font-size:26px;line-height:1;letter-spacing:-1px;font-style:italic}.brand-name span,.footer-brand span{color:#6fd5ff}.brand-name small{display:block;font-size:9px;font-style:normal;let
+.hero-store{min-height:360px;margin:28px 0 20px;padding:34px 40px;border-radius:32px;border:1px solid #a64eff80;background:radial-gradient(ellipse at 75% 45%,#752acb88,transparent 40%),linear-gradient(125deg,#160b2b,#120c2d 50%,#11183a);position:relative;overflow:hidden;box-shadow:0 20px 55px #4a0e812b,inset 0 1px #ffffff18;display:flex;align-items:center}.hero-store:before,.hero-store:after{content:"";position:absolute;width:70%;height:190px;border:2px solid #c44bff55;border-color:#c44bff55 transparent transparent;border-radius:50%;transform:rotate(-9deg);right:-5%;bottom:-65px;box-shadow:0 -9px 28px #972dff25}.hero-store:after{width:55%;right:7%;bottom:-88px;border-color:#2c9fff66 transparent transparent}.hero-copy{position:relative;z-index:2;max-width:570px}.eyebrow{font-size:10px;letter-spacing:2px;font-weight:900;color:#d59bff;display:flex;align-items:center;gap:7px}.eyebrow i,.live-dot:before{width:7px;height:7px;border-radius:50%;background:#43e5a5;box-shadow:0 0 12px #43e5a5;di
+.trust-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 37px}.trust-row>div{display:grid;grid-template-columns:43px 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;padding:13px 15px;border:1px solid #6f4a963e;border-radius:17px;background:linear-gradient(135deg,#1c1233,#12152f);box-shadow:inset 0 1px #ffffff0d}.trust-icon{grid-row:1/3;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#8128bd33;color:#e8a4ff;font-size:22px}.trust-row b{font-size:11px}.trust-row small{font-size:9px;color:#a99dbc}.section-block{margin:35px 0}.section-heading{display:flex;align-items:end;justify-content:space-between;gap:15px;margin:0 2px 16px}.section-heading h2{font-size:25px;margin:2px 0 0}.section-heading p{color:#aa9fc2;font-size:10px;margin:1px 0}.live-dot{font-size:9px;color:#96eac7;border:1px solid #2dbf8b44;background:#0b8b5122;padding:7px 11px;border-radius:99px;display:flex;align-items:center;gap:7px}.package-grid{dis
+.page-hero{display:flex;align-items:center;gap:18px;padding:30px;border-radius:25px;background:radial-gradient(circle at 15% 50%,#8f3cec66,transparent 30%),linear-gradient(120deg,#21113e,#12112f);border:1px solid #8b4acb66;margin:30px 0 20px}.page-hero h1{font-size:30px;margin:3px 0}.page-hero h1 em{font-style:normal;color:#d79aff}.page-hero p{color:#b7a7d2;margin:0;font-size:11px}.trophy,.track-icon{font-size:56px;filter:drop-shadow(0 5px 14px #c14cff77)}.reward-cards{display:grid;gap:13px}.reward-card{position:relative;display:grid;grid-template-columns:95px 1fr;gap:14px;align-items:center;padding:20px;border:1px solid #8644ce77;border-radius:22px;background:linear-gradient(115deg,#24123e,#120e2c 72%);box-shadow:0 9px 25px #0003;overflow:hidden}.reward-tag{position:absolute;top:0;right:0;background:#da2de4;color:#fff;border-radius:0 0 0 13px;font-size:9px;font-weight:900;padding:6px 13px}.reward-tag.gold{background:#dfab22;color:#321c24}.reward-tag.cyan{background:#168eb3}.reward-art
+.checkout-backdrop,.success-backdrop{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:15px;background:#05020bdd;backdrop-filter:blur(12px)}.checkout-modal{width:min(560px,100%);max-height:94svh;overflow:auto;padding:22px;border-radius:25px;background:linear-gradient(145deg,#21153a,#0d0a1c);border:1px solid #9c4ce8;box-shadow:0 24px 80px #000b}.checkout-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}.checkout-head h2{font-size:20px;margin:2px 0}.close-button{width:37px;height:37px;border:1px solid #69458d;border-radius:12px;background:#2a1b45;color:#fff;font-size:24px}.selected-plan{display:flex;justify-content:space-between;align-items:center;padding:14px;border:1px solid #773fb2;border-radius:15px;background:linear-gradient(100deg,#3b1b63,#1a1536);margin-bottom:15px}.selected-plan strong{font-size:22px;direction:ltr}.selected-plan span{color:#ffe16a;font-weight:950}.form-grid{display:grid;grid-temp
+@media(max-width:800px){.hero-art{left:0;opacity:.7;transform:scale(.84)}.hero-copy{max-width:62%}.hero-discount{left:28%;bottom:13px}.package-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:600px){body{padding-bottom:90px}.store-shell{padding:0 13px}.store-header{height:67px;gap:7px}.store-brand{min-width:auto}.brand-name{font-size:21px}.brand-wifi{font-size:22px}.store-nav{gap:0}.nav-link{font-size:9px;padding:8px 8px}.support-mini{font-size:9px;padding:8px 10px}.hero-store{margin:15px 0 13px;min-height:300px;padding:23px 20px;border-radius:24px}.hero-copy{max-width:75%}.hero-copy h1{font-size:31px}.hero-copy p{font-size:10px}.hero-art{left:-70px;top:40px;transform:scale(.64);opacity:.48}.hero-discount{left:15px;bottom:12px;padding:7px 10px}.hero-discount b{font-size:22px}.hero-discount span{font-size:8px}.trust-row{gap:6px;margin-bottom:25px}.trust-row>div{grid-template-columns:1fr;justify-items:center;text-align:center;padding:9px 4px;gap:4px}.trust-icon{grid-row:auto;width:30px;height:30px;font-size:17px}.trust-row b{font-size:9px}.trust-row small{font-size:7px}.section-block{margin:26px 0}.section-heading h2{font-size:20px}.package-grid{grid-template
+@media(max-width:370px){.nav-link{padding:7px 5px;font-size:8px}.brand-name{font-size:18px}.support-mini{padding:7px 8px}.hero-copy{max-width:82%}.hero-copy h1{font-size:27px}.package-card strong{font-size:19px}}
 
-    <main>
-      <section class="store-view" id="view-shop">
-        <div class="hero-store">
-          <div class="hero-orbit orbit-a"></div><div class="hero-orbit orbit-b"></div>
-          <div class="hero-copy">
-            <span class="eyebrow"><i></i> FLEXI NET STORE</span>
-            <h1>اشحن جيجاتك الآن<br><em>بسهولة وأمان</em></h1>
-            <p>اختار باقتك، ابعت إثبات التحويل على واتساب، وتابع طلبك خطوة بخطوة.</p>
-            <div class="hero-points"><span>دفع يدوي آمن</span><span>إثبات تحويل</span><span>متابعة الطلب</span></div>
-            <button class="btn btn-glow" onclick="document.getElementById('packages').scrollIntoView({behavior:'smooth'})">اختار باقتك <b>←</b></button>
-          </div>
-          <div class="hero-art" aria-hidden="true"><img src="./store-hero.webp" alt="" fetchpriority="high"></div>
-          <div class="hero-discount"><b>10</b><span>جنيه خصم<br>على كل شحنة</span><small>لكل عملية شحن مدفوعة</small></div>
-        </div>
+.toast-store.show{display:block;animation:storeToastIn .18s ease}@keyframes storeToastIn{from{opacity:0;transform:translate(50%,10px)}to{opacity:1;transform:translate(50%,0)}}
 
-        <div class="trust-row">
-          <div><span class="trust-icon">✓</span><b>طلب واضح</b><small>كل التفاصيل قبل الإرسال</small></div>
-          <div><span class="trust-icon">↗</span><b>دفع مرن</b><small>إنستا باي أو فودافون كاش</small></div>
-          <div><span class="trust-icon">◷</span><b>متابعة سهلة</b><small>اعرف حالة طلبك بالكود</small></div>
-        </div>
 
-        <section class="section-block" id="packages">
-          <div class="section-heading"><div><span class="eyebrow">اختار اللي يناسبك</span><h2>الباقات المتاحة</h2><p>أسعار واضحة ومحددة قبل ما تطلب.</p></div><span class="live-dot">متاح للطلب</span></div>
-          <div class="package-grid" id="packageGrid"></div>
-        </section>
+/* Flexi Net Store v24 finishing touches */
+.hero-art img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 14px 30px #b02dff55);mix-blend-mode:screen}
+.reward-lookup form{display:grid;grid-template-columns:1fr 1fr auto;align-items:center}
+.reward-code-field{display:block;margin:10px 0;padding:11px 12px;border:1px solid #6b4397;border-radius:12px;background:#ffffff08;color:#e6d8f7;font-size:10px;font-weight:800}
+.reward-code-field input{display:block;width:100%;margin-top:7px;padding:11px 12px;border:1px solid #583b7d;border-radius:10px;background:#100d20;color:#fff;font-size:12px;direction:ltr;text-align:left}
+.reward-code-field small{display:block;margin-top:5px;color:#ad9dc5;font-size:8px;font-weight:500}
+.reward-lookup form #rewardPhone{direction:ltr;text-align:left}
+.reward-lookup form #rewardCode{direction:ltr;text-align:left}
+@media(max-width:600px){.hero-art img{opacity:.86}.reward-lookup form{grid-template-columns:1fr}.reward-code-field{font-size:9px}}
 
-        <section class="welcome-offer-strip">
-          <div class="gift-icon">✦</div>
-          <div><small>خصم على كل شحنة</small><strong>خصم 10 جنيه على كل عملية شحن</strong><span>يُطبق تلقائيًا على كل طلب مدفوع.</span></div>
-          <b class="offer-value">-10 ج</b>
-        </section>
+/* Flexi Net Store v26: mobile form usability, no focus zoom, and clearer controls */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 
-        <section class="section-block benefits-block">
-          <div class="section-heading"><div><span class="eyebrow">ليه Flexi Net؟</span><h2>تجربة طلب مريحة</h2></div></div>
-          <div class="benefit-grid">
-            <article><span>⌁</span><b>اختيار سريع</b><small>حدد الجيجا والسعر في ثواني.</small></article>
-            <article><span>▧</span><b>إيصال التحويل</b><small>أرفق صورة التحويل في محادثة واتساب بعد إرسال الطلب.</small></article>
-            <article><span>✓</span><b>مراجعة بشرية</b><small>يتم التأكد من وصول المبلغ قبل التنفيذ.</small></article>
-          </div>
-        </section>
-      </section>
+.checkout-modal {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
 
-      <section class="store-view hidden" id="view-rewards">
-        <div class="page-hero rewards-hero"><span class="trophy">🏆</span><div><span class="eyebrow">FLEXI NET REWARDS</span><h1>كل ما تشحن أكتر<br><em>تكسب أكتر</em></h1><p>مكافآت للعميل الجديد والعملاء المستمرين.</p></div></div>
-        <div class="reward-cards">
-          <article class="reward-card welcome-reward"><span class="reward-tag">خصم مستمر</span><div class="reward-art">🎁<b>-10</b></div><div><h2>خصم 10 جنيه</h2><p>على كل عملية شحن من Flexi Net Store.</p><small>يُطبق تلقائيًا على كل طلب مدفوع.</small></div></article>
-          <article class="reward-card"><span class="reward-tag gold">عرض الباقات</span><div class="reward-art">🎁<b>5 + 1</b></div><div><h2>اشتري 5 باقات وخد السادسة مجانًا</h2><p>كل خمس باقات مدفوعة ومكتملة تمنحك باقة مجانية بحجم آخر باقة مدفوعة.</p></div></article>
-          <article class="reward-card"><span class="reward-tag cyan">عرض الاستمرار</span><div class="reward-art">🗓️<b>5 → 6</b></div><div><h2>جدّد 5 شهور متتالية</h2><p>عند إتمام طلب اشتراك شهري مدفوع في كل شهر لمدة خمسة شهور متتالية، تستحق باقة الشهر السادس مجانًا.</p></div></article>
-        </div>
-        <div class="reward-lookup panel-glass">
-          <h3>تابع تقدم مكافآتك</h3><p>اكتب آخر كود طلب مكتمل علشان تشوف رصيد مكافآتك.</p>
-          <form id="rewardLookupForm" onsubmit="lookupRewards(event)"><input id="rewardPhone" type="tel" inputmode="tel" maxlength="11" placeholder="رقم الموبايل المرتبط بالطلبات" required><input id="rewardCode" type="text" inputmode="text" maxlength="12" placeholder="كود آخر طلب مكتمل (12 رمزًا)" required><button class="btn btn-glow" type="submit">عرض مكافآتي</button></form>
-          <div id="rewardLookupResult" class="lookup-result" aria-live="polite"></div>
-        </div>
-        <div class="terms-box"><h3>شروط المكافآت</h3><ul><li>تُحتسب الباقة بعد مراجعة الدفع واعتماد تنفيذ الطلب.</li><li>الباقة المجانية تكون بنفس حجم آخر باقة مدفوعة مكتملة.</li><li>الاشتراك الشهري يُحتسب مرة واحدة فقط لكل شهر ميلادي، ويلزم عدم انقطاع التجديد.</li><li>لا يمكن تحويل المكافأة إلى مبلغ نقدي.</li></ul></div>
-      </section>
-
-      <section class="store-view hidden" id="view-track">
-        <div class="page-hero track-hero"><span class="track-icon">▤</span><div><span class="eyebrow">ORDER TRACKING</span><h1>تابع طلبك</h1><p>اكتب كود الطلب اللي ظهر لك بعد الإرسال.</p></div></div>
-        <form class="track-form panel-glass" id="trackForm" onsubmit="trackOrder(event)"><label for="trackCode">كود الطلب</label><div class="track-input-row"><input id="trackCode" placeholder="كود الطلب (12 رمزًا)" maxlength="12" required><button class="btn btn-glow" type="submit">بحث</button></div><div class="track-result" id="trackResult" aria-live="polite"></div></form>
-      </section>
-    </main>
-
-    <footer class="store-footer"><span class="footer-brand">Flexi<span>Net</span> Store</span><small>خدمة طلب باقات الإنترنت عبر مراجعة التحويل وإثبات الدفع.</small><a href="https://wa.me/201559522024" target="_blank" rel="noopener">الدعم عبر واتساب</a></footer>
-  </div>
-
-  <a class="whatsapp-float" href="https://wa.me/201559522024?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B3%D8%A3%D9%84%20%D8%B9%D9%86%20%D8%A8%D8%A7%D9%82%D8%A9" target="_blank" rel="noopener" aria-label="تواصل مع الدعم عبر واتساب"><b>◔</b><span>محتاج مساعدة؟<small>كلّمنا واتساب</small></span></a>
-
-  <div class="checkout-backdrop hidden" id="checkoutBackdrop" role="presentation" onclick="if(event.target===this)closeCheckout()">
-    <section class="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
-      <div class="checkout-head"><div><span class="eyebrow">ORDER CHECKOUT</span><h2 id="checkoutTitle">تأكيد طلب الباقة</h2></div><button class="close-button" type="button" onclick="closeCheckout()">×</button></div>
-      <div class="selected-plan" id="selectedPlan"></div>
-      <form id="checkoutForm" onsubmit="submitStoreOrder(event)">
-        <div class="form-grid"><label>الاسم الكامل<input id="customerName" autocomplete="name" maxlength="80" placeholder="اكتب اسمك" required></label><label>رقم الموبايل المراد شحنه<input id="customerPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="11" placeholder="01xxxxxxxxx" required></label></div>
-        <div class="first-order-note" id="firstOrderNote">خصم 10 جنيه يُطبق تلقائيًا على كل عملية شحن مدفوعة.</div>
-        <label class="reward-code-field">كود آخر طلب مكتمل للتحقق من مكافآتك (اختياري)<input id="rewardSourceCode" type="text" inputmode="text" maxlength="12" placeholder="اكتب كود طلب سابق من 12 رمزًا"><small>استخدم نفس رقم الموبايل المسجل في الطلب السابق.</small></label>
-        <div class="monthly-option"><label><input type="checkbox" id="monthlySubscription"> <span>ده تجديد اشتراك شهري، وعايز أشارك في عرض 5 شهور متتالية.</span></label></div>
-        <div class="payment-heading">اختار طريقة الدفع</div>
-        <div class="payment-options">
-          <label class="payment-option selected"><input type="radio" name="paymentMethod" value="instapay" checked><span class="pay-logo insta-logo">IP</span><b>InstaPay</b><small>إنستا باي</small></label>
-          <label class="payment-option"><input type="radio" name="paymentMethod" value="vodafone_cash"><span class="pay-logo vodafone-logo">V</span><b>Vodafone Cash</b><small>فودافون كاش</small></label>
-        </div>
-        <div class="transfer-panel" id="transferPanel"></div>
-        <div class="first-order-note" id="whatsappReceiptNote">بعد إرسال الطلب، افتح واتساب واضغط إرفاق لإرسال صورة إيصال التحويل يدويًا.</div>
-        <label class="free-redeem-toggle hidden" id="freeRedeemWrap"><input type="checkbox" id="redeemFreePackage"><span id="freeRedeemText">لديك باقة مجانية متاحة</span></label>
-        <div class="checkout-total"><div><small>السعر الأصلي</small><b id="originalPrice">—</b></div><div><small>الخصم</small><b id="discountAmount">—</b></div><div class="total-due"><small>المطلوب تحويله</small><strong id="amountDue">—</strong></div></div>
-        <p class="payment-disclaimer">إرسال الإيصال لا يعني تأكيد الدفع. سنراجع وصول المبلغ إلى حسابنا أولًا ثم نحدّث حالة الطلب.</p>
-        <button class="btn btn-submit" id="submitOrderButton" type="submit">إرسال الطلب <span>←</span></button>
-        <div class="checkout-error" id="checkoutError" role="alert"></div>
-      </form>
-    </section>
-  </div>
-
-  <div class="success-backdrop hidden" id="successBackdrop"><section class="success-card"><div class="success-check">✓</div><span class="eyebrow">ORDER RECEIVED</span><h2>طلبك اتسجل بنجاح</h2><p>اضغط الزر لفتح واتساب، ثم أرفق صورة إيصال التحويل داخل المحادثة. احتفظ بكود الطلب للمتابعة.</p><div class="order-code-box"><small>كود الطلب</small><strong id="successOrderCode">—</strong><button type="button" onclick="copyOrderCode()">نسخ</button></div><div class="success-actions"><button class="btn btn-glow" type="button" onclick="sendReceiptWhatsApp()">إرسال الإيصال عبر واتساب</button><button class="btn btn-secondary" type="button" onclick="goTrackOrder()">تابع الطلب</button><button class="btn btn-secondary" type="button" onclick="closeSuccess()">العودة للمتجر</button></div></section></div>
-
-  <div class="toast-store" id="storeToast" role="status"></div>
-</body>
-</html>
+.checkout-modal input:not([type="radio"]):not([type="checkbox"]):not([type="file"]),
