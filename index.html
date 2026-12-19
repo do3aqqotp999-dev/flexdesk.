@@ -12,10 +12,10 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <title>FlexDesk — إدارة WE Flex</title>
-  <link rel="stylesheet" href="./styles.css?v=17">
+  <link rel="stylesheet" href="./styles.css?v=18">
   <script src="./firebase-config.js?v=17"></script>
-  <script defer src="./app.js?v=17"></script>
-  <script type="module" src="./auth.js?v=17"></script>
+  <script defer src="./app.js?v=18"></script>
+  <script type="module" src="./auth.js?v=18"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
@@ -24,6 +24,7 @@
  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H20v16H5a3 3 0 0 1-3-3V7a.5.5 0 0 1 .5-.5z"/><path d="M2 8h18M16 14h4M6 4V3h11"/></symbol>
  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/><path d="m19.4 15 .1.1 1.1.9-1.1 2-1.4-.4a8 8 0 0 1-1.5.9l-.3 1.5h-2.4l-.3-1.5a8 8 0 0 1-1.7 0l-.3 1.5H9.2l-.3-1.5a8 8 0 0 1-1.5-.9l-1.4.4-1.1-2 1.1-.9a7 7 0 0 1 0-1.9l-1.1-.9 1.1-2 1.4.4a8 8 0 0 1 1.5-.9L9.2 8h2.4l.3 1.5a8 8 0 0 1 1.7 0l.3-1.5h2.4l.3 1.5a8 8 0 0 1 1.5.9l1.4-.4 1.1 2-1.1.9a7 7 0 0 1-.1 2.1Z"/></symbol>
+ <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6.5L20 12M4 12l2 5.5A7 7 0 0 0 18.4 15"/></symbol>
  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19V5M4 19h17M8 15l4-4 3 2 5-7"/></symbol>
  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></symbol>
@@ -86,7 +87,7 @@
 
 <div class="app hidden" id="appRoot">
  <header class="topbar"><div class="shell">
-  <div class="toprow"><div class="brand"><div class="app-logo"><svg><use href="#i-bolt"/></svg></div><div><div class="brandname">FlexDesk</div><div class="brandtag">إدارة خطوط WE Flex</div></div></div><div class="top-actions"><span class="user-email" id="userEmail"></span><button class="iconbtn" aria-label="الإعدادات" onclick="navigate('settings')"><svg><use href="#i-settings"/></svg></button></div></div>
+  <div class="toprow"><div class="brand"><div class="app-logo"><svg><use href="#i-bolt"/></svg></div><div><div class="brandname">FlexDesk</div><div class="brandtag">إدارة خطوط WE Flex</div></div></div><div class="top-actions"><span class="user-email" id="userEmail"></span><button class="iconbtn refresh-button" id="refreshAppButton" type="button" aria-label="تحديث البيانات" title="تحديث البيانات من السحابة" onclick="refreshAppData()"><svg><use href="#i-refresh"/></svg></button><button class="iconbtn" aria-label="الإعدادات" title="الإعدادات" onclick="navigate('settings')"><svg><use href="#i-settings"/></svg></button></div></div>
   <div class="welcome welcome-hero"><div class="welcome-copy"><div class="eyebrow"><svg class="inline-sparkle"><use href="#i-sparkles"/></svg> مساحة عملك</div><h1>كل خطوطك..<br><span>في مكان واحد</span></h1><p>تابع العائلات والباقات والفواتير والمكسب بسهولة.</p><div class="welcome-pills"><span><svg><use href="#i-users"/></svg> عائلاتك</span><span><svg><use href="#i-chart"/></svg> مكسبك</span></div></div><img class="welcome-mascot" src="./mascot.png" alt="شخصية FlexDesk" loading="eager"></div>
  </div></header>
  <main class="shell">

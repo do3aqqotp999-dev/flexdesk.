@@ -74,6 +74,51 @@ function updateSyncStatus(message, state='idle') {
   element.textContent = message;
   element.dataset.state = state;
 }
+async function refreshAppData() {
+  const button = document.getElementById('refreshAppButton');
+  if (!currentUser?.uid) {
+    toast('سجّل الدخول أولًا لتحديث بياناتك.');
+    return;
+  }
+  if (!window.flexCloudStore?.read) {
+    toast('خدمة المزامنة غير جاهزة. تحقق من الاتصال وحاول مرة أخرى.');
+    return;
+  }
+  if (button?.disabled) return;
+  if (button) {
+    button.disabled = true;
+    button.classList.add('is-refreshing');
+    button.setAttribute('aria-busy', 'true');
+  }
+  const requestedUid = currentUser.uid;
+  try {
+    // Finish any pending save before reading the newest cloud copy.
+    await cloudWriteChain.catch(() => {});
+    const result = await window.flexCloudStore.read(requestedUid);
+    if (!currentUser || currentUser.uid !== requestedUid) return;
+    if (!result?.exists || !result.data) {
+      updateSyncStatus('لم نعثر على نسخة سحابية لهذا الحساب. لم يتم تغيير بياناتك الحالية.', 'error');
+      toast('لا توجد نسخة سحابية جديدة لهذا الحساب. بياناتك الحالية لم تتغير.');
+      return;
+    }
+    const latest = normalizeData(result.data);
+    data = latest;
+    localStorage.setItem(userStorageKey(requestedUid), JSON.stringify(latest));
+    render();
+    updateSyncStatus('تم تحديث البيانات من السحابة بنجاح.', 'synced');
+    toast('تم تحديث بياناتك بنجاح.');
+  } catch (error) {
+    console.error('Manual cloud refresh failed', error);
+    updateSyncStatus('تعذر تحديث البيانات من السحابة. تحقق من الإنترنت وحاول مرة أخرى.', 'error');
+    toast('تعذر التحديث. بياناتك الحالية لم تتغير.');
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.classList.remove('is-refreshing');
+      button.removeAttribute('aria-busy');
+    }
+  }
+}
 async function initializeAccountData(user) {
   if (!user?.uid) throw new Error('مفيش حساب نشط لتحميل البيانات.');
   const uid = user.uid;
