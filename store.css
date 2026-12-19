@@ -119,3 +119,200 @@ a:focus-visible {
   }
 }
 
+
+
+/* First-visit welcome offer popup */
+body.welcome-popup-open {
+  overflow: hidden;
+}
+
+.welcome-popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 180;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: #05020ddd;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: welcomeBackdropIn .22s ease-out both;
+}
+
+.welcome-popup-card {
+  position: relative;
+  width: min(430px, 100%);
+  overflow: hidden;
+  padding: 30px 26px 24px;
+  border: 1px solid #d26affaa;
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 50% 5%, #9637d966, transparent 42%),
+    linear-gradient(145deg, #281344, #120d29 70%);
+  box-shadow: 0 25px 90px #000c, 0 0 42px #a333ed44, inset 0 1px #ffffff20;
+  text-align: center;
+  animation: welcomeCardIn .32s cubic-bezier(.2,.85,.25,1.15) both;
+}
+
+.welcome-popup-card::before,
+.welcome-popup-card::after {
+  content: "";
+  position: absolute;
+  width: 250px;
+  height: 250px;
+  border: 1px solid #d16aff2a;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.welcome-popup-card::before { top: -190px; right: -125px; }
+.welcome-popup-card::after { bottom: -205px; left: -125px; }
+
+.welcome-popup-close {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #ffffff2a;
+  border-radius: 12px;
+  background: #ffffff0c;
+  color: #fff;
+  font-size: 25px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.welcome-popup-kicker {
+  display: inline-block;
+  padding: 6px 12px;
+  border: 1px solid #d89aff55;
+  border-radius: 99px;
+  background: #a52fdd22;
+  color: #e8bcff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.welcome-popup-gift {
+  width: 66px;
+  height: 66px;
+  display: grid;
+  place-items: center;
+  margin: 17px auto 8px;
+  border: 1px solid #f6cbff66;
+  border-radius: 21px;
+  background: linear-gradient(145deg, #c83ef0, #5b2bb1);
+  box-shadow: 0 9px 28px #ad35ec66, inset 0 1px #ffffff55;
+  font-size: 35px;
+}
+
+.welcome-popup-discount {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto 13px;
+  padding: 8px 22px;
+  border: 1px solid #ffdf6a99;
+  border-radius: 17px;
+  background: linear-gradient(100deg, #593077, #301c50);
+  box-shadow: 0 5px 25px #e2ae3c24;
+}
+
+.welcome-popup-discount strong {
+  color: #ffe16a;
+  font-size: 48px;
+  font-weight: 950;
+  line-height: 1;
+}
+
+.welcome-popup-discount span {
+  color: #fff6d8;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.55;
+  text-align: right;
+}
+
+.welcome-popup-card h2 {
+  position: relative;
+  margin: 8px 0 6px;
+  color: #fff;
+  font-size: 21px;
+  font-weight: 950;
+}
+
+.welcome-popup-card p {
+  position: relative;
+  max-width: 340px;
+  margin: 0 auto 18px;
+  color: #d3c4e8;
+  font-size: 12px;
+  line-height: 1.9;
+}
+
+.welcome-popup-cta {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid #e7a2ff;
+  border-radius: 14px;
+  background: linear-gradient(105deg, #c431ed, #7b2be9 58%, #4934dd);
+  box-shadow: 0 8px 25px #9831fa66, inset 0 1px #ffffff55;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 950;
+  cursor: pointer;
+}
+
+.welcome-popup-cta span { margin-right: 9px; }
+
+.welcome-popup-later {
+  display: block;
+  margin: 9px auto 0;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: #bba9d2;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.welcome-popup-card > small {
+  display: block;
+  margin-top: 9px;
+  color: #897aa6;
+  font-size: 9px;
+}
+
+@keyframes welcomeBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes welcomeCardIn {
+  from { opacity: 0; transform: translateY(14px) scale(.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 480px) {
+  .welcome-popup-card {
+    padding: 27px 18px 20px;
+    border-radius: 23px;
+  }
+  .welcome-popup-card h2 { font-size: 18px; }
+  .welcome-popup-card p { font-size: 11px; }
+  .welcome-popup-discount strong { font-size: 43px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-popup-backdrop,
+  .welcome-popup-card { animation: none; }
+}

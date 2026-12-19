@@ -7,9 +7,9 @@
   <meta name="description" content="Flexi Net Store — اختار باقتك واطلبها بسهولة.">
   <title>Flexi Net Store — اشحن جيجاتك الآن</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./store.css?v=26">
+  <link rel="stylesheet" href="./store.css?v=27">
   <script src="./firebase-config.js?v=17"></script>
-  <script defer src="./store.js?v=28"></script>
+  <script defer src="./store.js?v=29"></script>
 </head>
 <body>
   <div class="store-shell">
@@ -119,6 +119,20 @@
   </div>
 
   <div class="success-backdrop hidden" id="successBackdrop"><section class="success-card"><div class="success-check">✓</div><span class="eyebrow">ORDER RECEIVED</span><h2>طلبك وصل بنجاح</h2><p>تم تسجيل الطلب. اضغط الزر لإرسال تفاصيله على واتساب، ثم أرفق صورة إيصال التحويل داخل المحادثة.</p><div class="order-code-box"><small>كود الطلب</small><strong id="successOrderCode">—</strong><button type="button" onclick="copyOrderCode()">نسخ</button></div><div class="success-actions"><button class="btn btn-glow" type="button" onclick="sendReceiptWhatsApp()">إرسال تفاصيل الطلب على واتساب</button><button class="btn btn-secondary" type="button" onclick="goTrackOrder()">تابع الطلب</button><button class="btn btn-secondary" type="button" onclick="closeSuccess()">العودة للمتجر</button></div></section></div>
+
+  <div class="welcome-popup-backdrop hidden" id="welcomeOfferPopup" role="dialog" aria-modal="true" aria-labelledby="welcomeOfferTitle">
+    <section class="welcome-popup-card" role="document">
+      <button class="welcome-popup-close" id="welcomeOfferClose" type="button" aria-label="إغلاق">×</button>
+      <span class="welcome-popup-kicker">هدية ترحيب من FLEXI NET</span>
+      <div class="welcome-popup-gift" aria-hidden="true">🎁</div>
+      <div class="welcome-popup-discount"><strong>10</strong><span>جنيه خصم<br>على كل شحنة</span></div>
+      <h2 id="welcomeOfferTitle">أهلاً بيك في Flexi Net Store!</h2>
+      <p>استمتع بخصم 10 جنيه على كل شحنة مدفوعة. الخصم بيتطبق تلقائيًا عند تأكيد طلبك.</p>
+      <button class="welcome-popup-cta" id="welcomeOfferShop" type="button">اختار باقتك الآن <span>←</span></button>
+      <button class="welcome-popup-later" id="welcomeOfferLater" type="button">مش دلوقتي</button>
+      <small>شكرًا لثقتك في Flexi Net ❤️</small>
+    </section>
+  </div>
 
   <div class="toast-store" id="storeToast" role="status"></div>
 </body>
