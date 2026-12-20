@@ -80,17 +80,18 @@ exports.getCustomerDashboard = onCall(
     const [ordersSnapshot, customerSnapshot] = await Promise.all([
       db.collection('storeOrders')
         .where('phoneHash', '==', phoneHash)
-        .orderBy('createdAt', 'desc')
-        .limit(50)
         .get(),
       db.collection('storeCustomerStatus').doc(phoneHash).get()
     ]);
 
-    const orders = ordersSnapshot.docs.map((doc) => {
+    const allOrders = ordersSnapshot.docs.map((doc) => {
       const order = doc.data() || {};
       const toIso = (value) => value && typeof value.toDate === 'function'
         ? value.toDate().toISOString()
         : null;
+      const createdAtMillis = order.createdAt && typeof order.createdAt.toMillis === 'function'
+        ? order.createdAt.toMillis()
+        : 0;
 
       return {
         orderCode: safeText(order.orderCode || doc.id, 24),
@@ -103,18 +104,21 @@ exports.getCustomerDashboard = onCall(
         isFreeRedemption: order.isFreeRedemption === true,
         monthlySubscription: order.monthlySubscription === true,
         createdAt: toIso(order.createdAt),
+        createdAtMillis,
         completedAt: toIso(order.completedAt)
       };
-    });
+    }).sort((a, b) => b.createdAtMillis - a.createdAtMillis);
 
-    const completedOrders = orders.filter((order) => order.status === 'completed');
+    const orders = allOrders.slice(0, 50).map(({ createdAtMillis, ...order }) => order);
+    const completedOrders = allOrders.filter((order) => order.status === 'completed');
     const customer = customerSnapshot.exists ? customerSnapshot.data() : {};
 
     return {
       customerName: safeText(proofSnapshot.get('customerName') || 'عميلنا العزيز', 80),
       summary: {
         ordersShown: orders.length,
-        hasMoreOrders: ordersSnapshot.size === 50,
+        hasMoreOrders: allOrders.length > 50,
+        totalOrders: allOrders.length,
         completedOrders: completedOrders.length,
         totalCompletedGb: completedOrders.reduce((total, order) => total + order.packageGb, 0),
         paidPackagesTowardFree: Number(customer.paidPackagesTowardFree) || 0,
