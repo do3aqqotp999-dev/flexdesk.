@@ -7,9 +7,9 @@
   <meta name="description" content="Flexi Net Store — اختار باقتك واطلبها بسهولة.">
   <title>Flexi Net Store — اشحن جيجاتك الآن</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./store.css?v=32">
+  <link rel="stylesheet" href="./store.css?v=33">
   <script src="./firebase-config.js?v=17"></script>
-  <script defer src="./store.js?v=33"></script>
+  <script defer src="./store.js?v=34"></script>
 </head>
 <body>
   <div class="store-shell">
@@ -34,7 +34,7 @@
           <div class="hero-copy">
             <span class="eyebrow"><i></i> FLEXI NET STORE</span>
             <h1>كل باقاتك وخدماتك<br><em>في مكان واحد</em></h1>
-            <p>اختار الشبكة أو الخدمة، شوف التفاصيل، واطلب بسهولة وأمان.</p>
+            <p>باقات WE واشتراكات Netflix — اختار خدمتك واطلب بسهولة.</p>
             <div class="hero-points"><span>أسعار واضحة</span><span>متابعة الطلب</span><span>مكافآت مستمرة</span></div>
             <button class="btn btn-glow" onclick="document.getElementById('providers').scrollIntoView({behavior:'smooth'})">استكشف الخدمات <b>←</b></button>
           </div>
@@ -55,14 +55,15 @@
           <div><span class="trust-icon">🎁</span><b>مكافآت</b><small>عروض للعملاء المستمرين</small></div>
         </div>
 
-        <section class="section-block" id="providers">
-          <div class="section-heading"><div><span class="eyebrow">اختار الشبكة</span><h2>باقات شركات الاتصالات</h2><p>اضغط على شعار الشركة لعرض الباقات والأسعار المتاحة.</p></div><span class="live-dot">اختر شركتك</span></div>
-          <div class="provider-grid" role="group" aria-label="اختيار شركة الاتصالات">
-            <button class="provider-card provider-we active" type="button" data-provider="we" aria-pressed="true" onclick="selectProvider('we')"><span class="provider-logo">WE</span><strong>باقات WE</strong><small>الأسعار المتاحة الآن</small></button>
-            <button class="provider-card provider-vodafone" type="button" data-provider="vodafone" aria-pressed="false" onclick="selectProvider('vodafone')"><span class="provider-logo">◉</span><strong>فودافون</strong><small>عرض باقات فودافون</small></button>
-            <button class="provider-card provider-etisalat" type="button" data-provider="etisalat" aria-pressed="false" onclick="selectProvider('etisalat')"><span class="provider-logo">e&amp;</span><strong>اتصالات</strong><small>عرض باقات اتصالات</small></button>
-            <button class="provider-card provider-orange" type="button" data-provider="orange" aria-pressed="false" onclick="selectProvider('orange')"><span class="provider-logo">orange</span><strong>أورانج</strong><small>عرض باقات أورانج</small></button>
+        <section class="we-service-banner" id="providers" aria-labelledby="weServiceTitle">
+          <div class="we-service-logo" aria-hidden="true">WE</div>
+          <div class="we-service-copy">
+            <span class="eyebrow">الشبكة المتاحة حاليًا</span>
+            <h2 id="weServiceTitle">باقات WE</h2>
+            <p>اختار الباقة المناسبة ليك، والخصم بيتحسب تلقائيًا قبل تأكيد الطلب.</p>
+            <div class="we-service-tags"><span>باقات إنترنت</span><span>خصم 10 جنيه على الشحنة المدفوعة</span></div>
           </div>
+          <div class="we-service-status"><span class="live-dot">متاح للطلب</span><small>اطلب وتابع حالة شحنتك</small></div>
         </section>
 
         <section class="section-block packages-section" id="packages">
@@ -73,13 +74,13 @@
         <section class="netflix-promo" aria-labelledby="netflixTitle">
           <div class="netflix-mark">N</div>
           <div class="netflix-copy"><span class="eyebrow">اشتراكات شهرية</span><h2 id="netflixTitle">Netflix</h2><p>اشتراك شهري — اسأل عن الخطة والسعر المتاح قبل الطلب.</p></div>
-          <a class="netflix-cta" href="https://wa.me/201559522024?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B9%D8%B1%D9%81%20%D8%A3%D8%B3%D8%B9%D8%A7%D8%B1%20%D8%A7%D8%B4%D8%AA%D8%B1%D8%A7%D9%83%20Netflix%20%D8%A7%D9%84%D8%B4%D9%87%D8%B1%D9%8A." target="_blank" rel="noopener">اسأل عن الاشتراك <b>←</b></a>
+          <a class="netflix-cta" href="https://wa.me/201559522024?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B9%D8%B1%D9%81%20%D8%A3%D8%B3%D8%B9%D8%A7%D8%B1%20%D8%A7%D8%B4%D8%AA%D8%B1%D8%A7%D9%83%20Netflix%20%D8%A7%D9%84%D8%B4%D9%87%D8%B1%D9%8A." target="_blank" rel="noopener">استفسر عن Netflix على واتساب <b>←</b></a>
         </section>
 
         <section class="section-block benefits-block">
           <div class="section-heading"><div><span class="eyebrow">ليه Flexi Net؟</span><h2>تجربة طلب مريحة</h2></div></div>
           <div class="benefit-grid">
-            <article><span>⚡</span><b>اختيار سريع</b><small>اختار الشركة والباقـة في خطوات بسيطة.</small></article>
+            <article><span>⚡</span><b>اختيار سريع</b><small>اختار باقة WE المناسبة في خطوات بسيطة.</small></article>
             <article><span>💳</span><b>طرق دفع واضحة</b><small>InstaPay أو Vodafone Cash، مع إرسال الإيصال عبر واتساب.</small></article>
             <article><span>✓</span><b>مراجعة بشرية</b><small>يتم التأكد من وصول المبلغ قبل تنفيذ الطلب.</small></article>
           </div>
