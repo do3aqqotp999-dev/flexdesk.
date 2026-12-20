@@ -326,6 +326,31 @@ async function initializeFirebaseAuth() {
           onData(snapshot.docs.map(item => ({ id: item.id, ...item.data() })));
         }, onError);
       },
+      async listStoreCustomerAccounts() {
+        this.assertAdmin();
+        const snapshot = await fsSdk.getDocs(fsSdk.collection(firestore, 'storeCustomerAccounts'));
+        return snapshot.docs
+          .map(item => ({ uid: item.id, ...item.data() }))
+          .filter(item => item.activationStatus === 'pending' || item.activationStatus === 'rejected')
+          .sort((a,b) => {
+            const av = a.createdAt && typeof a.createdAt.toMillis === 'function' ? a.createdAt.toMillis() : 0;
+            const bv = b.createdAt && typeof b.createdAt.toMillis === 'function' ? b.createdAt.toMillis() : 0;
+            return bv - av;
+          });
+      },
+      async setStoreCustomerActivation(uid, status) {
+        this.assertAdmin();
+        if (!uid || !['active', 'rejected'].includes(status)) throw new Error('حالة تفعيل غير صالحة.');
+        const ref = fsSdk.doc(firestore, 'storeCustomerAccounts', uid);
+        await fsSdk.updateDoc(ref, {
+          activationStatus: status,
+          activatedAt: status === 'active' ? fsSdk.serverTimestamp() : null,
+          activatedBy: status === 'active' ? auth.currentUser.uid : null,
+          rejectedAt: status === 'rejected' ? fsSdk.serverTimestamp() : null,
+          rejectedBy: status === 'rejected' ? auth.currentUser.uid : null,
+          updatedAt: fsSdk.serverTimestamp()
+        });
+      },
       async getReceiptUrl(path) {
         this.assertAdmin();
         if (!path || typeof path !== 'string') throw new Error('مسار الإيصال غير صالح.');
@@ -470,17 +495,25 @@ async function initializeFirebaseAuth() {
             lastCompletedPackageGb,
             updatedAt: fsSdk.serverTimestamp()
           }, { merge: true });
+          const rewardSummary = {
+            welcomeDiscountUsed,
+            paidPackagesTowardFree,
+            monthlyStreak,
+            freePackagesAvailable,
+            lastCompletedPackageGb
+          };
           transaction.update(orderRef, {
             status: 'completed',
             completedAt: fsSdk.serverTimestamp(),
             completedBy: auth.currentUser.uid,
             rewardMessages,
+            rewardSummary,
             updatedAt: fsSdk.serverTimestamp()
           });
           const publicRef = fsSdk.doc(firestore, 'storeOrderPublicStatus', order.orderCode);
           transaction.update(publicRef, {
             status: 'completed',
-            rewardSummary: { welcomeDiscountUsed, paidPackagesTowardFree, monthlyStreak, freePackagesAvailable, lastCompletedPackageGb },
+            rewardSummary,
             updatedAt: fsSdk.serverTimestamp()
           });
         });
