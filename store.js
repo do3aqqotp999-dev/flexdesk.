@@ -15,6 +15,12 @@ const STORE_PAYMENTS = {
 const WHATSAPP_URL = 'https://wa.me/201559522024';
 let storeDb = null;
 let storeFs = null;
+let storeAuth = null;
+let storeAuthSdk = null;
+let storeCurrentUser = null;
+let storeCustomerProfile = null;
+let storeProfileUnsubscribe = null;
+const storeProfilePromises = new Map();
 let selectedPackage = null;
 let baseSelectedPackage = null;
 let customerStatus = null;
@@ -40,6 +46,7 @@ function showStoreToast(message) {
 function showStoreView(view) {
   const views = ['shop', 'account', 'rewards', 'track', 'reviews'];
   views.forEach(key => $(`view-${key}`)?.classList.toggle('hidden', key !== view));
+  if (view === 'account' && storeCustomerProfile?.activationStatus === 'active') loadCustomerDashboard();
   document.querySelectorAll('.nav-link, .bottom-nav-item[data-view]').forEach(button => {
     button.classList.toggle('active', button.dataset.view === view);
   });
@@ -86,18 +93,22 @@ function saveCachedCustomerStatus(phoneHash, status) {
 
 async function loadRewardsForPhone(phone, code) {
   const normalized = normalizePhone(phone);
-  if (!validEgyptianMobile(normalized)) throw new Error('اكتب رقم موبايل مصري صحيح أولًا.');
+  if (!validEgyptianMobile(normalized)) throw new Error('رقم الموبايل غير صحيح.');
+  if (!storeCurrentUser || storeCustomerProfile?.activationStatus !== 'active' || normalized !== storeCustomerProfile.phone) {
+    throw new Error('استخدم رقم الموبايل المسجل في حسابك بعد تفعيل الحساب.');
+  }
   const normalizedCode = String(code || '').trim().toUpperCase();
-  if (!validOrderCode(normalizedCode)) throw new Error('اكتب كود آخر طلب مكتمل المكوّن من 12 رمزًا.');
+  if (!validOrderCode(normalizedCode)) throw new Error('اكتب كود آخر طلب مكتمل مكوّن من 12 رمزًا.');
   if (!storeDb || !storeFs) throw new Error('خدمة المكافآت غير جاهزة حاليًا.');
-  const snap = await storeFs.getDoc(storeFs.doc(storeDb, 'storeOrderPublicStatus', normalizedCode));
-  if (!snap.exists()) throw new Error('لم نعثر على طلب بهذا الكود.');
-  const publicOrder = snap.data();
-  const phoneHash = await hashPhone(normalized);
-  // Public tracking docs expose only the last four digits, never a hash of the
-  // complete phone number (the Egyptian mobile-number space is enumerable).
-  if (!publicOrder.phoneLast4 || publicOrder.phoneLast4 !== normalized.slice(-4)) throw new Error('كود الطلب غير مرتبط برقم الموبايل ده. راجع الرقم والكود.');
+  const privateSnap = await storeFs.getDoc(storeFs.doc(storeDb, 'storeOrders', normalizedCode));
+  if (!privateSnap.exists() || privateSnap.get('customerPhone') !== normalized) {
+    throw new Error('كود الطلب غير مرتبط بحسابك. راجع الكود وحاول مرة أخرى.');
+  }
+  const publicSnap = await storeFs.getDoc(storeFs.doc(storeDb, 'storeOrderPublicStatus', normalizedCode));
+  if (!publicSnap.exists()) throw new Error('لم نعثر على ملخص هذا الطلب.');
+  const publicOrder = publicSnap.data();
   if (publicOrder.status !== 'completed' || !publicOrder.rewardSummary) throw new Error('المكافآت تظهر بعد اكتمال تنفيذ الطلب.');
+  const phoneHash = await hashPhone(normalized);
   customerPhoneHash = phoneHash;
   customerStatus = publicOrder.rewardSummary;
   saveCachedCustomerStatus(phoneHash, customerStatus);
@@ -140,9 +151,15 @@ function openCheckout(gb) {
   baseSelectedPackage = selectedPackage;
   if (!selectedPackage) return;
   $('checkoutError').textContent = '';
-  $('customerName').value = '';
-  $('customerPhone').value = '';
-  $('rewardSourceCode').value = ''; // Never prefill a prior customer's reward code on a shared device.
+  if (!storeCurrentUser || storeCustomerProfile?.activationStatus !== 'active') {
+    showStoreToast('سجّل الدخول وانتظر تفعيل حسابك قبل إرسال طلب.');
+    return;
+  }
+  $('customerName').value = storeCustomerProfile.displayName || '';
+  $('customerName').readOnly = true;
+  $('customerPhone').value = storeCustomerProfile.phone || '';
+  $('customerPhone').readOnly = true;
+  $('rewardSourceCode').value = '';
   $('monthlySubscription').checked = false;
   $('redeemFreePackage').checked = false;
   currentTransferMethod = 'instapay';
@@ -245,11 +262,12 @@ async function submitStoreOrder(event) {
   const error = $('checkoutError');
   error.textContent = '';
   if (!storeDb || !storeFs) return error.textContent = 'خدمة الطلبات غير جاهزة. حدّث الصفحة أو تواصل مع الدعم.';
+  if (!storeCurrentUser || storeCustomerProfile?.activationStatus !== 'active') return error.textContent = 'لازم تسجل الدخول ويكون حسابك مفعّلًا لإرسال الطلب.';
   if (!selectedPackage) return error.textContent = 'اختار الباقة أولًا.';
   const customerName = $('customerName').value.trim();
   const customerPhone = normalizePhone($('customerPhone').value);
   if (customerName.length < 2) return error.textContent = 'اكتب اسمك بشكل صحيح.';
-  if (!validEgyptianMobile(customerPhone)) return error.textContent = 'اكتب رقم موبايل مصري صحيح مكوّن من 11 رقمًا.';
+  if (!validEgyptianMobile(customerPhone) || customerPhone !== storeCustomerProfile.phone) return error.textContent = 'رقم الموبايل لازم يطابق رقم حسابك المفعّل.';
 
   // Open a tab during the real submit click so the browser does not block
   // the WhatsApp handoff after the asynchronous Firestore save completes.
@@ -300,6 +318,7 @@ async function submitStoreOrder(event) {
     const publicStatusRef = storeFs.doc(storeDb, 'storeOrderPublicStatus', orderCode);
     const data = {
       orderCode,
+      customerUid: storeCurrentUser.uid,
       customerName,
       customerPhone,
       phoneHash: latestHash,
@@ -324,6 +343,7 @@ async function submitStoreOrder(event) {
     batch.set(orderRef, data);
     batch.set(publicStatusRef, {
       orderCode,
+      customerUid: storeCurrentUser.uid,
       status: 'pending_review',
       packageGb: data.packageGb,
       totalDue: data.totalDue,
@@ -384,12 +404,26 @@ async function trackOrder(event) {
   host.innerHTML = '';
   if (!validOrderCode(code)) return host.textContent = 'اكتب كود الطلب المكوّن من 12 رمزًا.';
   if (!storeDb || !storeFs) return host.textContent = 'خدمة متابعة الطلب غير جاهزة.';
+  if (!storeCurrentUser || storeCustomerProfile?.activationStatus !== 'active') return host.textContent = 'سجّل الدخول بحساب مفعّل لمتابعة طلباتك.';
   try {
-    const snap = await storeFs.getDoc(storeFs.doc(storeDb, 'storeOrderPublicStatus', code));
-    if (!snap.exists()) return host.textContent = 'لم نعثر على طلب بهذا الكود. راجع الكود وحاول مرة أخرى.';
+    const snap = await storeFs.getDoc(storeFs.doc(storeDb, 'storeOrders', code));
+    if (!snap.exists() || snap.get('customerPhone') !== storeCustomerProfile.phone) {
+      return host.textContent = 'لم نعثر على طلب بهذا الكود داخل حسابك.';
+    }
     const order = snap.data();
-    if (order.rewardSummary) { try { localStorage.setItem('flexiNetLastRewardOrderCode', code); } catch {} }
-    host.innerHTML = `<div class="track-state"><strong>${safeText(paymentStatusLabel(order.status))}</strong><small>كود الطلب: ${safeText(code)} · الباقة: ${safeText(order.packageGb)} جيجا · المبلغ: ${moneyText(order.totalDue)}</small>${order.rewardSummary ? `<small>مكافآتك: ${Number(order.rewardSummary.paidPackagesTowardFree || 0)}/5 باقات · ${Number(order.rewardSummary.monthlyStreak || 0)}/5 شهور · ${Number(order.rewardSummary.freePackagesAvailable || 0)} باقة مجانية</small>` : ''}</div>`;
+    let rewardSummary = null;
+    try {
+      const publicSnap = await storeFs.getDoc(storeFs.doc(storeDb, 'storeOrderPublicStatus', code));
+      if (publicSnap.exists()) rewardSummary = publicSnap.get('rewardSummary') || null;
+    } catch (rewardError) { console.warn('Could not load public reward summary', rewardError); }
+    const rewardText = rewardSummary
+      ? '<small>مكافآتك: ' + Number(rewardSummary.paidPackagesTowardFree || 0) + '/5 باقات · ' +
+        Number(rewardSummary.monthlyStreak || 0) + '/5 شهور · ' +
+        Number(rewardSummary.freePackagesAvailable || 0) + ' باقة مجانية</small>'
+      : '';
+    host.innerHTML = '<div class="track-state"><strong>' + safeText(paymentStatusLabel(order.status)) +
+      '</strong><small>كود الطلب: ' + safeText(code) + ' · الباقة: ' + safeText(order.packageGb) +
+      ' جيجا · المبلغ: ' + moneyText(order.totalDue) + '</small>' + rewardText + '</div>';
   } catch (error) {
     console.error(error);
     host.textContent = 'تعذر جلب حالة الطلب. حاول مرة أخرى.';
@@ -452,97 +486,266 @@ function formatDashboardDate(value) {
   if (Number.isNaN(date.getTime())) return '—';
   return new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium' }).format(date);
 }
-function renderCustomerDashboard(order) {
+function renderCustomerDashboard(data) {
   const host = $('customerDashboardResult');
   if (!host) return;
-
-  const packageGb = Math.max(0, Number(order.packageGb) || 0);
-  const totalDue = Math.max(0, Number(order.totalDue) || 0);
-  const status = String(order.status || '');
-  const reward = order.rewardSummary && typeof order.rewardSummary === 'object'
-    ? order.rewardSummary
-    : null;
-  const progress = Math.max(0, Math.min(5, Number(reward?.paidPackagesTowardFree) || 0));
-  const freeCount = Math.max(0, Number(reward?.freePackagesAvailable) || 0);
-  const monthlyStreak = Math.max(0, Math.min(5, Number(reward?.monthlyStreak) || 0));
-  const lastCompletedGb = Math.max(0, Number(reward?.lastCompletedPackageGb) || 0);
-  const orderCode = safeText(order.orderCode || '', 20);
-  const statusLabel = dashboardStatusLabel(status);
-
-  const rewardMarkup = reward
-    ? '<section class="account-reward panel-glass"><div class="account-reward-heading"><div><span class="eyebrow">مكافأة الولاء</span>' +
-      '<h3>اشحن 5 باقات وخد السادسة مجانًا</h3></div><strong>' + progress + '/5</strong></div>' +
+  const orders = Array.isArray(data.orders) ? data.orders : [];
+  const completedOrders = orders.filter(order => order.status === 'completed');
+  const totalGb = completedOrders.reduce((sum, order) => sum + (Number(order.packageGb) || 0), 0);
+  const latestReward = data.rewardSummary || completedOrders.find(order => order.rewardSummary)?.rewardSummary || null;
+  const progress = Math.max(0, Math.min(5, Number(latestReward?.paidPackagesTowardFree) || 0));
+  const freeCount = Math.max(0, Number(latestReward?.freePackagesAvailable) || 0);
+  const monthlyStreak = Math.max(0, Number(latestReward?.monthlyStreak) || 0);
+  const lastGb = Math.max(0, Number(latestReward?.lastCompletedPackageGb) || 0);
+  const rows = orders.length ? orders.map(order => {
+    const free = order.isFreeRedemption === true;
+    const amount = Math.max(0, Number(order.totalDue) || 0);
+    const gb = Math.max(0, Number(order.packageGb) || 0);
+    return '<article class="account-order"><div class="account-order-main"><strong>' + gb + ' GB</strong>' +
+      '<span>كود الطلب: <bdi>' + safeText(order.orderCode || '', 20) + '</bdi></span>' +
+      '<small>' + formatDashboardDate(order.createdAt) + '</small></div>' +
+      '<div class="account-order-side"><b>' + (free ? 'مجانًا' : moneyText(amount)) + '</b>' +
+      '<span class="account-order-status status-' + safeText(order.status || 'unknown', 24) + '">' +
+      safeText(dashboardStatusLabel(order.status)) + '</span></div></article>';
+  }).join('') : '<div class="account-empty">لسه مفيش طلبات مسجلة على حسابك. أول طلب ليك هيظهر هنا.</div>';
+  const rewardMarkup = latestReward
+    ? '<section class="account-reward panel-glass"><div class="account-reward-heading"><div><span class="eyebrow">مكافأة الولاء</span><h3>اشحن 5 باقات وخد السادسة مجانًا</h3></div><strong>' + progress + '/5</strong></div>' +
       '<div class="account-progress"><span style="width:' + (progress * 20) + '%"></span></div><p>' +
-      (freeCount > 0 ? 'عندك ' + freeCount + ' باقة مجانية متاحة للاستبدال.' : 'فاضلك ' + (5 - progress) + ' باقة مكتملة علشان تستحق الباقة المجانية.') +
-      '</p><small>الشهور المتتالية: ' + monthlyStreak + '/5 · حجم آخر باقة مكتملة: ' + (lastCompletedGb ? lastCompletedGb + ' GB' : '—') + '</small></section>'
-    : '<section class="account-reward panel-glass"><div class="account-reward-heading"><div><span class="eyebrow">مكافآتك</span><h3>رصيد المكافآت لم يتوفر بعد</h3></div><strong>🎁</strong></div>' +
-      '<p>' + (status === 'completed'
-        ? 'الطلب مكتمل، لكن ملخص المكافآت غير موجود في بيانات هذا الطلب.'
-        : 'سيظهر ملخص المكافآت بعد اكتمال تنفيذ الطلب وتحديث حالته.') +
-      '</p></section>';
-
+      (freeCount > 0 ? 'عندك ' + freeCount + ' باقة مجانية متاحة.' : 'فاضلك ' + (5 - progress) + ' باقة مكتملة علشان تستحق الباقة المجانية.') +
+      '</p><small>الشهور المتتالية: ' + monthlyStreak + '/5 · آخر باقة مكتملة: ' + (lastGb ? lastGb + ' GB' : '—') + '</small></section>'
+    : '<section class="account-reward panel-glass"><div class="account-reward-heading"><div><span class="eyebrow">مكافآتك</span><h3>مكافآت حسابك</h3></div><strong>🎁</strong></div><p>هيظهر تقدم المكافآت بعد أول طلب مكتمل على حسابك.</p></section>';
   host.innerHTML =
-    '<section class="account-welcome panel-glass"><div><span class="eyebrow">FLEXI NET • حساب العميل</span>' +
-    '<h2>ملخص طلبك</h2><p>دي حالة الطلب والمكافآت المرتبطة به.</p></div><span class="account-welcome-icon">✦</span></section>' +
-    '<section class="account-stats"><article class="account-stat"><small>حجم الباقة</small><strong>' +
-    packageGb.toLocaleString('en-US') + ' GB</strong></article><article class="account-stat"><small>المبلغ المطلوب</small><strong>' +
-    moneyText(totalDue) + '</strong></article><article class="account-stat"><small>حالة الطلب</small><strong>' +
-    safeText(statusLabel) + '</strong></article></section>' +
-    rewardMarkup +
-    '<section class="account-orders-section"><div class="section-heading"><div><span class="eyebrow">ORDER DETAILS</span>' +
-    '<h3>تفاصيل الطلب</h3><p>كود الطلب: <bdi>' + orderCode + '</bdi></p></div></div>' +
-    '<div class="account-orders"><article class="account-order"><div class="account-order-main"><strong>' +
-    packageGb + ' GB</strong><span>تاريخ الطلب: ' + formatDashboardDate(order.createdAt) +
-    '</span></div><div class="account-order-side"><b>' + moneyText(totalDue) +
-    '</b><span class="account-order-status status-' + safeText(status || 'unknown', 24) + '">' +
-    safeText(statusLabel) + '</span></div></article></div></section>';
+    '<section class="account-welcome panel-glass"><div><span class="eyebrow">FLEXI NET • حساب العميل</span><h2>أهلًا بيك يا ' +
+    safeText(storeCustomerProfile?.displayName || 'عميلنا العزيز', 80) + '</h2><p>كل طلباتك ومكافآتك محفوظة على حسابك.</p></div><span class="account-welcome-icon">✦</span></section>' +
+    '<section class="account-stats"><article class="account-stat"><small>إجمالي الجيجا المنفذة</small><strong>' + totalGb.toLocaleString('en-US') +
+    ' GB</strong></article><article class="account-stat"><small>الطلبات</small><strong>' + orders.length.toLocaleString('en-US') +
+    '</strong></article><article class="account-stat"><small>باقات مجانية</small><strong>' + freeCount.toLocaleString('en-US') +
+    '</strong></article></section>' + rewardMarkup +
+    '<section class="account-orders-section"><div class="section-heading"><div><span class="eyebrow">ORDER HISTORY</span><h3>سجل طلباتك</h3><p>طلبات الرقم المسجل في حسابك.</p></div>' +
+    '<button class="btn btn-glow" type="button" onclick="loadCustomerDashboard()">تحديث</button></div><div class="account-orders">' + rows + '</div></section>';
   host.classList.remove('hidden');
 }
-
-async function loadCustomerDashboard(event) {
-  event.preventDefault();
-  const phone = normalizePhone($('accountPhone') && $('accountPhone').value);
-  const orderCode = String(($('accountProofCode') && $('accountProofCode').value) || '').trim().toUpperCase();
-  const error = $('customerAccountError');
-  const button = $('accountLookupButton');
+async function loadCustomerDashboard() {
   const host = $('customerDashboardResult');
-
-  if (error) error.textContent = '';
-  if (host) { host.classList.add('hidden'); host.innerHTML = ''; }
-  if (!validEgyptianMobile(phone)) {
-    if (error) error.textContent = 'اكتب رقم موبايل مصري صحيح مكوّن من 11 رقمًا.';
-    return;
-  }
-  if (!validOrderCode(orderCode)) {
-    if (error) error.textContent = 'اكتب كود طلب صحيح مكوّن من 12 رمزًا.';
-    return;
-  }
-  if (!storeDb || !storeFs) {
-    if (error) error.textContent = 'خدمة الطلبات غير جاهزة. حدّث الصفحة وحاول مرة أخرى.';
-    return;
-  }
-
-  if (button) { button.disabled = true; button.textContent = 'جارٍ تحميل طلبك…'; }
+  if (!host || !storeDb || !storeFs || !storeCurrentUser || storeCustomerProfile?.activationStatus !== 'active') return;
+  host.classList.remove('hidden');
+  host.innerHTML = '<div class="account-empty">جارٍ تحميل طلبات حسابك…</div>';
   try {
-    const snapshot = await storeFs.getDoc(
-      storeFs.doc(storeDb, 'storeOrderPublicStatus', orderCode)
+    const customerOrdersQuery = storeFs.query(
+      storeFs.collection(storeDb, 'storeOrders'),
+      storeFs.where('customerPhone', '==', storeCustomerProfile.phone),
+      storeFs.limit(200)
     );
-    if (!snapshot.exists()) {
-      throw new Error('لم نعثر على طلب بهذا الكود.');
+    const ordersSnapshot = await storeFs.getDocs(customerOrdersQuery);
+    const orders = ordersSnapshot.docs.map(item => ({ id: item.id, ...item.data() })).sort((a,b) => {
+      const av = a.createdAt && typeof a.createdAt.toMillis === 'function' ? a.createdAt.toMillis() : 0;
+      const bv = b.createdAt && typeof b.createdAt.toMillis === 'function' ? b.createdAt.toMillis() : 0;
+      return bv - av;
+    });
+    let rewardSummary = null;
+    const lastCompleted = orders.find(order => order.status === 'completed');
+    if (lastCompleted?.orderCode) {
+      try {
+        const publicSnap = await storeFs.getDoc(storeFs.doc(storeDb, 'storeOrderPublicStatus', lastCompleted.orderCode));
+        if (publicSnap.exists()) rewardSummary = publicSnap.get('rewardSummary') || null;
+      } catch (rewardError) { console.warn('Could not load customer reward summary', rewardError); }
     }
-
-    const order = snapshot.data() || {};
-    if (String(order.phoneLast4 || '') !== phone.slice(-4)) {
-      throw new Error('كود الطلب أو آخر 4 أرقام من رقم الموبايل غير متطابقة.');
-    }
-
-    renderCustomerDashboard({ ...order, orderCode });
-  } catch (loadError) {
-    console.error('Customer order summary lookup failed', loadError);
-    if (error) error.textContent = loadError.message || 'تعذر تحميل بيانات الطلب الآن. حاول مرة أخرى.';
-  } finally {
-    if (button) { button.disabled = false; button.textContent = 'عرض ملخص الطلب'; }
+    renderCustomerDashboard({ orders, rewardSummary });
+  } catch (error) {
+    console.error('Customer dashboard load failed', error);
+    host.innerHTML = '<div class="account-empty">تعذر تحميل طلباتك الآن. حدّث الصفحة وحاول مرة أخرى.</div>';
   }
+}
+
+function customerLoginEmail(phone) {
+  return 'customer-' + normalizePhone(phone) + '@flexinet.invalid';
+}
+function customerWhatsAppActivationUrl(profile) {
+  const phone = String(profile.phone || '');
+  const message = 'مرحبًا، أريد تفعيل حساب Flexi Net Store.\\nالاسم: ' +
+    (profile.displayName || '') + '\\nرقم الحساب: ' + phone +
+    '\\nيرجى مراجعة الرقم وتفعيل الحساب.';
+  return 'https://wa.me/201559522024?text=' + encodeURIComponent(message);
+}
+function setStoreAuthError(message) {
+  const box = $('storeAuthError');
+  if (box) box.textContent = message || '';
+}
+function showStoreAuthMode(mode) {
+  $('storeLoginForm')?.classList.toggle('hidden', mode !== 'login');
+  $('storeSignupForm')?.classList.toggle('hidden', mode !== 'signup');
+  $('storePendingState')?.classList.add('hidden');
+  $('storeAuthForms')?.classList.remove('hidden');
+  $('storeAuthModeTitle').textContent = mode === 'signup' ? 'إنشاء حساب جديد' : 'تسجيل الدخول';
+  $('storeAuthModeSubtitle').textContent = mode === 'signup'
+    ? 'سجّل برقم موبايلك وكلمة مرور. التفعيل يتم يدويًا عبر واتساب.'
+    : 'ادخل برقم الموبايل وكلمة المرور للوصول لطلباتك.';
+  setStoreAuthError('');
+}
+function showStorePendingState(profile) {
+  $('storeLoginForm')?.classList.add('hidden');
+  $('storeSignupForm')?.classList.add('hidden');
+  $('storePendingState')?.classList.remove('hidden');
+  $('storeAuthForms')?.classList.add('hidden');
+  $('storeAuthModeTitle').textContent = profile.activationStatus === 'rejected' ? 'تعذر تفعيل الحساب' : 'حسابك قيد المراجعة';
+  $('storeAuthModeSubtitle').textContent = profile.activationStatus === 'rejected'
+    ? 'تواصل مع الدعم لمراجعة بياناتك قبل إعادة طلب التفعيل.'
+    : 'ابعت طلب التفعيل على واتساب. هنراجع رقمك يدويًا وبعدها هتقدر تدخل للمتجر.';
+  $('storePendingPhone').textContent = profile.phone || '';
+  $('storeWhatsAppActivationLink').href = customerWhatsAppActivationUrl(profile);
+  setStoreAuthError('');
+}
+function showStoreCustomerApp(profile) {
+  storeCustomerProfile = profile;
+  $('storeAuthGate')?.classList.add('hidden');
+  $('storeCustomerApp')?.classList.remove('hidden');
+  $('storeAuthForms')?.classList.remove('hidden');
+  if ($('storeCustomerPhoneBadge')) $('storeCustomerPhoneBadge').textContent = profile.phone || '';
+  if ($('rewardPhone')) $('rewardPhone').value = profile.phone || '';
+  if ($('customerName')) { $('customerName').value = profile.displayName || ''; $('customerName').readOnly = true; }
+  if ($('customerPhone')) { $('customerPhone').value = profile.phone || ''; $('customerPhone').readOnly = true; }
+}
+async function ensureStoreCustomerProfile(user, requestedProfile = null) {
+  if (!user?.uid) throw new Error('تعذر تحديد حساب العميل.');
+  if (storeProfilePromises.has(user.uid)) return storeProfilePromises.get(user.uid);
+  const task = (async () => {
+    const ref = storeFs.doc(storeDb, 'storeCustomerAccounts', user.uid);
+    const snap = await storeFs.getDoc(ref);
+    if (snap.exists()) return { uid: user.uid, ...snap.data() };
+    const embeddedPhone = String(user.email || '').match(/^customer-(01[0125]\\d{8})@flexinet\\.invalid$/)?.[1] || '';
+    const phone = requestedProfile?.phone || embeddedPhone;
+    const displayName = String(requestedProfile?.displayName || '').trim();
+    if (!validEgyptianMobile(phone) || displayName.length < 2) throw new Error('بيانات حساب العميل غير مكتملة. تواصل مع الدعم.');
+    const profile = {
+      phone,
+      displayName: displayName.slice(0,80),
+      activationStatus: 'pending',
+      createdAt: storeFs.serverTimestamp(),
+      updatedAt: storeFs.serverTimestamp()
+    };
+    await storeFs.setDoc(ref, profile);
+    return { uid: user.uid, ...profile };
+  })();
+  storeProfilePromises.set(user.uid, task);
+  try { return await task; }
+  catch (error) { storeProfilePromises.delete(user.uid); throw error; }
+}
+function stopStoreProfileWatch() {
+  if (storeProfileUnsubscribe) storeProfileUnsubscribe();
+  storeProfileUnsubscribe = null;
+}
+function handleStoreProfileUpdate(profile) {
+  storeCustomerProfile = profile;
+  if (profile.activationStatus === 'active') {
+    $('storeAuthGate')?.classList.add('hidden');
+    $('storeCustomerApp')?.classList.remove('hidden');
+    $('storeAuthForms')?.classList.remove('hidden');
+    if ($('storeCustomerPhoneBadge')) $('storeCustomerPhoneBadge').textContent = profile.phone || '';
+    if ($('rewardPhone')) $('rewardPhone').value = profile.phone || '';
+    if ($('customerName')) { $('customerName').value = profile.displayName || ''; $('customerName').readOnly = true; }
+    if ($('customerPhone')) { $('customerPhone').value = profile.phone || ''; $('customerPhone').readOnly = true; }
+    loadCustomerDashboard();
+  } else {
+    $('storeCustomerApp')?.classList.add('hidden');
+    $('storeAuthGate')?.classList.remove('hidden');
+    $('storeAuthForms')?.classList.add('hidden');
+    showStorePendingState(profile);
+  }
+}
+async function watchStoreCustomerProfile(user, initialProfile) {
+  stopStoreProfileWatch();
+  handleStoreProfileUpdate(initialProfile);
+  const ref = storeFs.doc(storeDb, 'storeCustomerAccounts', user.uid);
+  storeProfileUnsubscribe = storeFs.onSnapshot(ref, snap => {
+    if (snap.exists()) handleStoreProfileUpdate({ uid: user.uid, ...snap.data() });
+  }, error => {
+    console.error('Customer account watch failed', error);
+    setStoreAuthError('تعذر متابعة حالة تفعيل الحساب. حدّث الصفحة أو تواصل مع الدعم.');
+  });
+}
+async function storeCustomerSignup(event) {
+  event.preventDefault();
+  setStoreAuthError('');
+  const name = String($('storeSignupName')?.value || '').trim();
+  const phone = normalizePhone($('storeSignupPhone')?.value);
+  const password = String($('storeSignupPassword')?.value || '');
+  const confirm = String($('storeSignupPasswordConfirm')?.value || '');
+  if (name.length < 2) return setStoreAuthError('اكتب اسمك بشكل صحيح.');
+  if (!validEgyptianMobile(phone)) return setStoreAuthError('اكتب رقم موبايل مصري صحيح مكوّن من 11 رقمًا.');
+  if (password.length < 8) return setStoreAuthError('كلمة المرور لازم تكون 8 أحرف على الأقل.');
+  if (password !== confirm) return setStoreAuthError('كلمتا المرور غير متطابقتين.');
+  const button = $('storeSignupButton');
+  if (button) { button.disabled = true; button.textContent = 'جارٍ إنشاء الحساب…'; }
+  try {
+    const credential = await storeAuthSdk.createUserWithEmailAndPassword(storeAuth, customerLoginEmail(phone), password);
+    const profile = await ensureStoreCustomerProfile(credential.user, { phone, displayName: name });
+    handleStoreProfileUpdate(profile);
+  } catch (error) {
+    console.error('Customer registration failed', error);
+    if (error.code === 'auth/email-already-in-use') setStoreAuthError('الرقم ده مسجل بالفعل. اختار تسجيل الدخول.');
+    else if (error.code === 'auth/weak-password') setStoreAuthError('اختار كلمة مرور أقوى من 8 أحرف.');
+    else if (error.code === 'permission-denied') setStoreAuthError('الحساب اتعمل، لكن قواعد حسابات المتجر لم تُنشر في Firestore بعد.');
+    else setStoreAuthError(error.message || 'تعذر إنشاء الحساب. حاول مرة أخرى.');
+  } finally {
+    if (button) { button.disabled = false; button.textContent = 'إنشاء الحساب'; }
+  }
+}
+async function storeCustomerLogin(event) {
+  event.preventDefault();
+  setStoreAuthError('');
+  const phone = normalizePhone($('storeLoginPhone')?.value);
+  const password = String($('storeLoginPassword')?.value || '');
+  if (!validEgyptianMobile(phone)) return setStoreAuthError('اكتب رقم موبايل مصري صحيح.');
+  if (!password) return setStoreAuthError('اكتب كلمة المرور.');
+  const button = $('storeLoginButton');
+  if (button) { button.disabled = true; button.textContent = 'جارٍ تسجيل الدخول…'; }
+  try {
+    await storeAuthSdk.signInWithEmailAndPassword(storeAuth, customerLoginEmail(phone), password);
+  } catch (error) {
+    console.error('Customer sign-in failed', error);
+    setStoreAuthError(error.code === 'auth/invalid-credential'
+      ? 'رقم الموبايل أو كلمة المرور غير صحيحة.'
+      : error.message || 'تعذر تسجيل الدخول. حاول مرة أخرى.');
+  } finally {
+    if (button) { button.disabled = false; button.textContent = 'تسجيل الدخول'; }
+  }
+}
+async function storeCustomerLogout() {
+  try {
+    stopStoreProfileWatch();
+    storeCustomerProfile = null;
+    storeCurrentUser = null;
+    await storeAuthSdk.signOut(storeAuth);
+  } catch (error) {
+    console.error('Customer logout failed', error);
+    setStoreAuthError('تعذر تسجيل الخروج. حاول مرة أخرى.');
+  }
+}
+function storeContactForPasswordHelp() {
+  const phone = normalizePhone($('storeLoginPhone')?.value);
+  const message = 'مرحبًا، أحتاج مساعدة في حساب Flexi Net Store.' +
+    (phone ? '\\nرقم الموبايل: ' + phone : '');
+  window.open('https://wa.me/201559522024?text=' + encodeURIComponent(message), '_blank', 'noopener');
+}
+function setStoreAuthReadyState(user) {
+  storeCurrentUser = user || null;
+  if (!user) {
+    stopStoreProfileWatch();
+    storeCustomerProfile = null;
+    $('storeCustomerApp')?.classList.add('hidden');
+    $('storeAuthGate')?.classList.remove('hidden');
+    $('storeAuthForms')?.classList.remove('hidden');
+    $('storePendingState')?.classList.add('hidden');
+    showStoreAuthMode('login');
+    return;
+  }
+  ensureStoreCustomerProfile(user).then(profile => watchStoreCustomerProfile(user, profile)).catch(error => {
+    console.error('Could not load customer activation profile', error);
+    $('storeCustomerApp')?.classList.add('hidden');
+    $('storeAuthGate')?.classList.remove('hidden');
+    $('storeAuthForms')?.classList.remove('hidden');
+    setStoreAuthError('تعذر قراءة حالة الحساب. قد تحتاج قواعد حسابات المتجر إلى النشر في Firestore.');
+  });
 }
 
 function initPaymentOptions() {
@@ -565,13 +768,18 @@ async function initStoreFirebase() {
     return;
   }
   try {
-    const [appSdk, firestoreSdk] = await Promise.all([
+    const [appSdk, firestoreSdk, authSdk] = await Promise.all([
       import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
-      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js')
+      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js'),
+      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js')
     ]);
     const app = appSdk.initializeApp(config, 'FlexiNetStore');
     storeDb = firestoreSdk.getFirestore(app);
     storeFs = { ...firestoreSdk };
+    storeAuthSdk = authSdk;
+    storeAuth = authSdk.getAuth(app);
+    await authSdk.setPersistence(storeAuth, authSdk.browserLocalPersistence);
+    authSdk.onAuthStateChanged(storeAuth, setStoreAuthReadyState);
     document.body.dataset.firebase = 'ready';
   } catch (error) {
     console.error('Store Firebase initialization failed', error);
@@ -586,6 +794,11 @@ window.submitStoreOrder = submitStoreOrder;
 window.trackOrder = trackOrder;
 window.lookupRewards = lookupRewards;
 window.loadCustomerDashboard = loadCustomerDashboard;
+window.storeCustomerSignup = storeCustomerSignup;
+window.storeCustomerLogin = storeCustomerLogin;
+window.storeCustomerLogout = storeCustomerLogout;
+window.showStoreAuthMode = showStoreAuthMode;
+window.storeContactForPasswordHelp = storeContactForPasswordHelp;
 window.copyTransferAccount = copyTransferAccount;
 window.copyOrderCode = copyOrderCode;
 window.sendReceiptWhatsApp = sendReceiptWhatsApp;
