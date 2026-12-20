@@ -20,6 +20,7 @@ let storeAuthSdk = null;
 let storeCurrentUser = null;
 let storeCustomerProfile = null;
 let storeProfileUnsubscribe = null;
+let storePendingSignupProfile = null;
 const storeProfilePromises = new Map();
 let selectedPackage = null;
 let baseSelectedPackage = null;
@@ -601,6 +602,7 @@ function showStoreCustomerApp(profile) {
   $('storeCustomerApp')?.classList.remove('hidden');
   $('storeAuthForms')?.classList.remove('hidden');
   if ($('storeCustomerPhoneBadge')) $('storeCustomerPhoneBadge').textContent = profile.phone || '';
+  if ($('accountPhoneBadge')) $('accountPhoneBadge').textContent = profile.phone || '';
   if ($('rewardPhone')) $('rewardPhone').value = profile.phone || '';
   if ($('customerName')) { $('customerName').value = profile.displayName || ''; $('customerName').readOnly = true; }
   if ($('customerPhone')) { $('customerPhone').value = profile.phone || ''; $('customerPhone').readOnly = true; }
@@ -614,7 +616,7 @@ async function ensureStoreCustomerProfile(user, requestedProfile = null) {
     if (snap.exists()) return { uid: user.uid, ...snap.data() };
     const embeddedPhone = String(user.email || '').match(/^customer-(01[0125]\\d{8})@flexinet\\.invalid$/)?.[1] || '';
     const phone = requestedProfile?.phone || embeddedPhone;
-    const displayName = String(requestedProfile?.displayName || '').trim();
+    const displayName = String(requestedProfile?.displayName || storePendingSignupProfile?.displayName || user.displayName || '').trim();
     if (!validEgyptianMobile(phone) || displayName.length < 2) throw new Error('بيانات حساب العميل غير مكتملة. تواصل مع الدعم.');
     const profile = {
       phone,
@@ -641,6 +643,7 @@ function handleStoreProfileUpdate(profile) {
     $('storeCustomerApp')?.classList.remove('hidden');
     $('storeAuthForms')?.classList.remove('hidden');
     if ($('storeCustomerPhoneBadge')) $('storeCustomerPhoneBadge').textContent = profile.phone || '';
+    if ($('accountPhoneBadge')) $('accountPhoneBadge').textContent = profile.phone || '';
     if ($('rewardPhone')) $('rewardPhone').value = profile.phone || '';
     if ($('customerName')) { $('customerName').value = profile.displayName || ''; $('customerName').readOnly = true; }
     if ($('customerPhone')) { $('customerPhone').value = profile.phone || ''; $('customerPhone').readOnly = true; }
@@ -677,10 +680,13 @@ async function storeCustomerSignup(event) {
   const button = $('storeSignupButton');
   if (button) { button.disabled = true; button.textContent = 'جارٍ إنشاء الحساب…'; }
   try {
+    storePendingSignupProfile = { phone, displayName: name };
     const credential = await storeAuthSdk.createUserWithEmailAndPassword(storeAuth, customerLoginEmail(phone), password);
     const profile = await ensureStoreCustomerProfile(credential.user, { phone, displayName: name });
+    storePendingSignupProfile = null;
     handleStoreProfileUpdate(profile);
   } catch (error) {
+    storePendingSignupProfile = null;
     console.error('Customer registration failed', error);
     if (error.code === 'auth/email-already-in-use') setStoreAuthError('الرقم ده مسجل بالفعل. اختار تسجيل الدخول.');
     else if (error.code === 'auth/weak-password') setStoreAuthError('اختار كلمة مرور أقوى من 8 أحرف.');
@@ -732,6 +738,7 @@ function setStoreAuthReadyState(user) {
   if (!user) {
     stopStoreProfileWatch();
     storeCustomerProfile = null;
+    storeProfilePromises.clear();
     $('storeCustomerApp')?.classList.add('hidden');
     $('storeAuthGate')?.classList.remove('hidden');
     $('storeAuthForms')?.classList.remove('hidden');
