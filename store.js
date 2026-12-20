@@ -565,7 +565,7 @@ function customerWhatsAppActivationUrl(profile) {
   const phone = String(profile.phone || '');
   const message = 'مرحبًا، أريد تفعيل حساب Flexi Net Store.\nالاسم: ' +
     (profile.displayName || '') + '\nرقم الحساب: ' + phone +
-    '\\nيرجى مراجعة الرقم وتفعيل الحساب.';
+    '\nيرجى مراجعة الرقم وتفعيل الحساب.';
   return 'https://wa.me/201559522024?text=' + encodeURIComponent(message);
 }
 function setStoreAuthError(message) {
@@ -731,7 +731,7 @@ async function storeCustomerLogout() {
 function storeContactForPasswordHelp() {
   const phone = normalizePhone($('storeLoginPhone')?.value);
   const message = 'مرحبًا، أحتاج مساعدة في حساب Flexi Net Store.' +
-    (phone ? '\\nرقم الموبايل: ' + phone : '');
+    (phone ? '\nرقم الموبايل: ' + phone : '');
   window.open('https://wa.me/201559522024?text=' + encodeURIComponent(message), '_blank', 'noopener');
 }
 function setStoreAuthReadyState(user) {
