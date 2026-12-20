@@ -54,6 +54,80 @@ exports.registerAdminPushToken = onCall(
   }
 );
 
+
+function normalizeEgyptianPhone(value) {
+  return String(value ?? '').replace(/\\D/g, '').trim();
+}
+
+exports.getCustomerDashboard = onCall(
+  { region: REGION, maxInstances: 5 },
+  async (request) => {
+    const phone = normalizeEgyptianPhone(request.data?.phone);
+    const orderCode = String(request.data?.orderCode ?? '').trim().toUpperCase();
+
+    if (!/^01[0125]\\d{8}$/.test(phone) || !/^[A-HJ-NP-Z2-9]{12}$/.test(orderCode)) {
+      throw new HttpsError('invalid-argument', 'رقم الموبايل أو كود الطلب غير صحيح.');
+    }
+
+    const phoneHash = crypto.createHash('sha256').update(phone).digest('hex');
+    const proofSnapshot = await db.collection('storeOrders').doc(orderCode).get();
+
+    // Keep the same generic response for a missing order and a mismatched phone.
+    if (!proofSnapshot.exists || proofSnapshot.get('phoneHash') !== phoneHash) {
+      throw new HttpsError('permission-denied', 'رقم الموبايل أو كود الطلب غير صحيح.');
+    }
+
+    const [ordersSnapshot, customerSnapshot] = await Promise.all([
+      db.collection('storeOrders')
+        .where('phoneHash', '==', phoneHash)
+        .orderBy('createdAt', 'desc')
+        .limit(50)
+        .get(),
+      db.collection('storeCustomerStatus').doc(phoneHash).get()
+    ]);
+
+    const orders = ordersSnapshot.docs.map((doc) => {
+      const order = doc.data() || {};
+      const toIso = (value) => value && typeof value.toDate === 'function'
+        ? value.toDate().toISOString()
+        : null;
+
+      return {
+        orderCode: safeText(order.orderCode || doc.id, 24),
+        packageGb: Number(order.packageGb) || 0,
+        packagePrice: Number(order.packagePrice) || 0,
+        orderDiscount: Number(order.orderDiscount) || 0,
+        totalDue: Number(order.totalDue) || 0,
+        paymentStatus: safeText(order.paymentStatus, 40),
+        status: safeText(order.status, 40),
+        isFreeRedemption: order.isFreeRedemption === true,
+        monthlySubscription: order.monthlySubscription === true,
+        createdAt: toIso(order.createdAt),
+        completedAt: toIso(order.completedAt)
+      };
+    });
+
+    const completedOrders = orders.filter((order) => order.status === 'completed');
+    const customer = customerSnapshot.exists ? customerSnapshot.data() : {};
+
+    return {
+      customerName: safeText(proofSnapshot.get('customerName') || 'عميلنا العزيز', 80),
+      summary: {
+        ordersShown: orders.length,
+        hasMoreOrders: ordersSnapshot.size === 50,
+        completedOrders: completedOrders.length,
+        totalCompletedGb: completedOrders.reduce((total, order) => total + order.packageGb, 0),
+        paidPackagesTowardFree: Number(customer.paidPackagesTowardFree) || 0,
+        freePackagesAvailable: Number(customer.freePackagesAvailable) || 0,
+        monthlyStreak: Number(customer.monthlyStreak) || 0,
+        lastCompletedPackageGb: Number(customer.lastCompletedPackageGb) || 0,
+        welcomeDiscountUsed: customer.welcomeDiscountUsed === true
+      },
+      orders
+    };
+  }
+);
+
 function safeText(value, maxLength = 100) {
   return String(value ?? '')
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
