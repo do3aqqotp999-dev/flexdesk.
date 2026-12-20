@@ -1,0 +1,339 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(userId) {
+      return request.auth != null
+        && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'do3aqqotp999@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function profilePath(userId) {
+      return /databases/$(database)/documents/userProfiles/$(userId);
+    }
+
+    function isActiveUser(userId) {
+      return isOwner(userId)
+        && exists(profilePath(userId))
+        && get(profilePath(userId)).data.blocked == false;
+    }
+
+    function storeCustomerPath(userId) {
+      return /databases/$(database)/documents/storeCustomerAccounts/$(userId);
+    }
+
+    function isActiveStoreCustomer() {
+      return request.auth != null
+        && exists(storeCustomerPath(request.auth.uid))
+        && get(storeCustomerPath(request.auth.uid)).data.activationStatus == 'active';
+    }
+
+    function validOrderCode(code) {
+      return code is string
+        && code.matches('^[A-HJ-NP-Z2-9]{12}$');
+    }
+
+    function validEgyptianMobile(phone) {
+      return phone is string
+        && phone.matches('^01[0125][0-9]{8}$');
+    }
+
+    function validPhoneHash(phoneHash) {
+      return phoneHash is string
+        && phoneHash.matches('^[a-f0-9]{64}$');
+    }
+
+    function validStorePackage(gb, price) {
+      return (gb == 15 && price == 240)
+        || (gb == 20 && price == 270)
+        || (gb == 30 && price == 340)
+        || (gb == 35 && price == 380)
+        || (gb == 40 && price == 420)
+        || (gb == 50 && price == 500)
+        || (gb == 60 && price == 565)
+        || (gb == 70 && price == 640)
+        || (gb == 80 && price == 725)
+        || (gb == 90 && price == 810)
+        || (gb == 100 && price == 900);
+    }
+
+    function hasValidFreeReward(phone, phoneHash, sourceCode, packageGb) {
+      let sourcePrivate = get(
+        /databases/$(database)/documents/storeOrders/$(sourceCode)
+      );
+
+      let sourcePublic = get(
+        /databases/$(database)/documents/storeOrderPublicStatus/$(sourceCode)
+      );
+
+      return validOrderCode(sourceCode)
+        && sourcePrivate.data.orderCode == sourceCode
+        && sourcePrivate.data.customerPhone == phone
+        && sourcePrivate.data.phoneHash == phoneHash
+        && sourcePrivate.data.status == 'completed'
+        && sourcePublic.data.orderCode == sourceCode
+        && sourcePublic.data.status == 'completed'
+        && sourcePublic.data.rewardSummary.freePackagesAvailable is int
+        && sourcePublic.data.rewardSummary.freePackagesAvailable > 0
+        && sourcePublic.data.rewardSummary.lastCompletedPackageGb == packageGb;
+    }
+
+    function validStoreOrderCreate(orderCode) {
+      return isActiveStoreCustomer()
+
+        && request.resource.data.keys().hasAll([
+          'orderCode', 'customerUid', 'customerName', 'customerPhone', 'phoneHash',
+          'rewardSourceCode', 'packageGb', 'packagePrice',
+          'orderDiscount', 'discountType', 'welcomeDiscount',
+          'totalDue', 'paymentMethod', 'paymentStatus',
+          'receiptPath', 'isFreeRedemption',
+          'monthlySubscription', 'status', 'source', 'createdAt'
+        ])
+
+        && request.resource.data.keys().hasOnly([
+          'orderCode', 'customerUid', 'customerName', 'customerPhone', 'phoneHash',
+          'rewardSourceCode', 'packageGb', 'packagePrice',
+          'orderDiscount', 'discountType', 'welcomeDiscount',
+          'totalDue', 'paymentMethod', 'paymentStatus',
+          'receiptPath', 'isFreeRedemption',
+          'monthlySubscription', 'status', 'source', 'createdAt'
+        ])
+
+        && request.resource.data.orderCode == orderCode
+        && validOrderCode(orderCode)
+        && request.resource.data.customerUid == request.auth.uid
+        && request.resource.data.customerPhone ==
+          get(storeCustomerPath(request.auth.uid)).data.phone
+
+        && request.resource.data.customerName is string
+        && request.resource.data.customerName.size() >= 2
+        && request.resource.data.customerName.size() <= 80
+
+        && validEgyptianMobile(request.resource.data.customerPhone)
+        && validPhoneHash(request.resource.data.phoneHash)
+
+        && validStorePackage(
+          request.resource.data.packageGb,
+          request.resource.data.packagePrice
+        )
+
+        && request.resource.data.orderDiscount is int
+        && request.resource.data.welcomeDiscount == 0
+        && request.resource.data.totalDue is int
+        && request.resource.data.discountType is string
+        && request.resource.data.isFreeRedemption is bool
+        && request.resource.data.monthlySubscription is bool
+
+        && request.resource.data.receiptPath == ''
+        && request.resource.data.status == 'pending_review'
+        && request.resource.data.source == 'Flexi Net Store'
+
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdAt == request.time
+
+        && (
+          (
+            request.resource.data.isFreeRedemption == false
+            && request.resource.data.orderDiscount == 10
+            && request.resource.data.discountType == 'per_order'
+            && request.resource.data.totalDue ==
+              request.resource.data.packagePrice - 10
+            && request.resource.data.paymentMethod in [
+              'instapay', 'vodafone_cash'
+            ]
+            && request.resource.data.paymentStatus ==
+              'pending_verification'
+            && request.resource.data.rewardSourceCode == ''
+          )
+
+          ||
+
+          (
+            request.resource.data.isFreeRedemption == true
+            && request.resource.data.orderDiscount == 0
+            && request.resource.data.discountType == 'free_reward'
+            && request.resource.data.totalDue == 0
+            && request.resource.data.paymentMethod == 'reward'
+            && request.resource.data.paymentStatus == 'not_required'
+            && request.resource.data.monthlySubscription == false
+
+            && hasValidFreeReward(
+              request.resource.data.customerPhone,
+              request.resource.data.phoneHash,
+              request.resource.data.rewardSourceCode,
+              request.resource.data.packageGb
+            )
+          )
+        );
+    }
+
+    function validPublicOrderStatusCreate(orderCode) {
+      let orderAfterWrite = getAfter(
+        /databases/$(database)/documents/storeOrders/$(orderCode)
+      );
+
+      return isActiveStoreCustomer()
+
+        && request.resource.data.keys().hasAll([
+          'orderCode', 'customerUid', 'status', 'packageGb',
+          'totalDue', 'phoneLast4', 'createdAt'
+        ])
+
+        && request.resource.data.keys().hasOnly([
+          'orderCode', 'customerUid', 'status', 'packageGb',
+          'totalDue', 'phoneLast4', 'createdAt'
+        ])
+
+        && validOrderCode(orderCode)
+
+        && orderAfterWrite.data.orderCode == orderCode
+        && orderAfterWrite.data.customerUid == request.auth.uid
+        && validPhoneHash(orderAfterWrite.data.phoneHash)
+
+        && request.resource.data.orderCode == orderCode
+        && request.resource.data.customerUid == request.auth.uid
+        && request.resource.data.status == 'pending_review'
+
+        && request.resource.data.packageGb == orderAfterWrite.data.packageGb
+        && request.resource.data.totalDue == orderAfterWrite.data.totalDue
+
+        && request.resource.data.phoneLast4 is string
+        && request.resource.data.phoneLast4.matches('^[0-9]{4}$')
+
+        && orderAfterWrite.data.customerPhone.matches(
+          '^01[0125][0-9]{4}' +
+          request.resource.data.phoneLast4 + '$'
+        )
+
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdAt == request.time;
+    }
+
+    match /userProfiles/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId)
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.blocked == false
+        && request.resource.data.keys().hasOnly([
+          'email', 'displayName', 'blocked',
+          'createdAt', 'lastLoginAt', 'updatedAt'
+        ]);
+
+      allow update: if (
+          isOwner(userId)
+          && resource.data.blocked == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'email', 'displayName', 'lastLoginAt', 'updatedAt'
+          ])
+          && request.resource.data.email == request.auth.token.email
+        ) || (
+          isAdmin()
+          && userId != request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'blocked', 'blockedAt', 'blockedBy', 'updatedAt'
+          ])
+          && request.resource.data.blocked is bool
+          && request.resource.data.blockedBy == request.auth.uid
+        );
+
+      allow delete: if false;
+    }
+
+    match /users/{userId}/appData/{docId} {
+      allow read: if isActiveUser(userId);
+
+      allow create, update: if isActiveUser(userId)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.payload is map
+        && request.resource.data.keys().hasOnly([
+          'ownerUid', 'payload', 'schemaVersion', 'updatedAt'
+        ]);
+
+      allow delete: if isActiveUser(userId);
+    }
+
+    // A customer may create only their own pending activation request.
+    // Only the verified FlexDesk admin can activate or reject the account.
+    match /storeCustomerAccounts/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId)
+        && request.resource.data.keys().hasAll([
+          'phone', 'displayName', 'activationStatus', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'phone', 'displayName', 'activationStatus', 'createdAt', 'updatedAt'
+        ])
+        && validEgyptianMobile(request.resource.data.phone)
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 80
+        && request.resource.data.activationStatus == 'pending'
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'activationStatus', 'activatedAt', 'activatedBy',
+          'rejectedAt', 'rejectedBy', 'updatedAt'
+        ])
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedAt == request.time
+        && (
+          (
+            request.resource.data.activationStatus == 'active'
+            && request.resource.data.activatedAt is timestamp
+            && request.resource.data.activatedAt == request.time
+            && request.resource.data.activatedBy == request.auth.uid
+          )
+          ||
+          (
+            request.resource.data.activationStatus == 'rejected'
+            && request.resource.data.rejectedAt is timestamp
+            && request.resource.data.rejectedAt == request.time
+            && request.resource.data.rejectedBy == request.auth.uid
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /storeOrders/{orderCode} {
+      allow create: if validStoreOrderCreate(orderCode);
+      allow get, list: if isAdmin() || (
+        isActiveStoreCustomer()
+        && resource.data.customerPhone == get(
+          storeCustomerPath(request.auth.uid)
+        ).data.phone
+      );
+      allow update, delete: if isAdmin();
+    }
+
+    match /storeOrderPublicStatus/{orderCode} {
+      // Kept compatible with existing customers who track using the 12-character order code.
+      // New account and history screens verify ownership against storeOrders first.
+      allow get: if isAdmin() || validOrderCode(orderCode);
+      allow list: if isAdmin();
+      allow create: if validPublicOrderStatusCreate(orderCode);
+      allow update, delete: if isAdmin();
+    }
+
+    match /storeCustomerStatus/{phoneHash} {
+      allow read, write: if isAdmin();
+    }
+
+    match /storeWelcomeClaims/{phoneHash} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
