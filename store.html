@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./store.css?v=31">
   <script src="./firebase-config.js?v=17"></script>
-  <script defer src="./store.js?v=32"></script>
+  <script defer src="./store.js?v=33"></script>
 </head>
 <body>
   <div class="store-shell">
@@ -96,17 +96,17 @@
       <section class="store-view hidden" id="view-account">
         <div class="page-hero account-hero">
           <span class="account-hero-icon">◉</span>
-          <div><span class="eyebrow">MY FLEXI ACCOUNT</span><h1>حسابك في <em>Flexi Net</em></h1><p>طلباتك، الجيجا اللي اتنفذت، ومكافآتك في مكان واحد.</p></div>
+          <div><span class="eyebrow">MY FLEXI ACCOUNT</span><h1>حسابك في <em>Flexi Net</em></h1><p>ملخص طلبك وحالته ومكافآته في مكان واحد.</p></div>
         </div>
         <form class="account-lookup panel-glass" id="customerDashboardForm" onsubmit="loadCustomerDashboard(event)">
-          <div><h2>افتح لوحة حسابك</h2><p>اكتب رقم الموبايل وكود أي طلب سابق لإثبات ملكية الطلب.</p></div>
+          <div><h2>افتح لوحة حسابك</h2><p>اكتب رقم الموبايل وكود الطلب لعرض حالته ومكافآته بعد مطابقة آخر 4 أرقام.</p></div>
           <label for="accountPhone">رقم الموبايل المسجل في الطلبات<input id="accountPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="11" placeholder="01xxxxxxxxx" required></label>
-          <label for="accountProofCode">كود طلب سابق<input id="accountProofCode" type="text" inputmode="text" maxlength="12" placeholder="الكود المكوّن من 12 رمزًا" required></label>
-          <button class="btn btn-glow" id="accountLookupButton" type="submit">عرض حسابي</button>
+          <label for="accountProofCode">كود طلب سابق<input id="accountProofCode" type="text" inputmode="text" autocomplete="off" maxlength="12" placeholder="كود الطلب (12 رمزًا)" required></label>
+          <button class="btn btn-glow" id="accountLookupButton" type="submit">عرض ملخص الطلب</button>
           <div id="customerAccountError" class="account-error" role="alert"></div>
         </form>
         <div class="hidden" id="customerDashboardResult" aria-live="polite"></div>
-        <div class="account-privacy-note">بيانات طلباتك لا تظهر إلا بعد مطابقة رقم الموبايل مع كود طلب صحيح.</div>
+        <div class="account-privacy-note">يعرض هذا القسم بيانات عامة محدودة للطلب بعد إدخال كوده ومطابقة آخر 4 أرقام من رقم الموبايل. احتفظ بكود الطلب ولا تشاركه.</div>
       </section>
 
       <section class="store-view hidden" id="view-rewards">
