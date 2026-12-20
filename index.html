@@ -158,6 +158,14 @@
       <div class="store-verify-actions"><button class="btn btn-primary" type="button" onclick="sendAdminVerification()">إرسال رسالة التأكيد</button><button class="btn btn-soft" type="button" onclick="refreshStoreAdminVerification()">أكدت البريد؟ تحديث</button></div>
     </div>
     <div class="store-admin-notice admin-notice"><svg><use href="#i-lock"/></svg><span>لا تؤكد الدفع إلا بعد التأكد بنفسك من وصول المبلغ إلى InstaPay أو Vodafone Cash. إيصال التحويل يُرسل حاليًا عبر واتساب، وليس مرفوعًا داخل لوحة المتجر. لإشعارات تعمل والصفحة مغلقة يلزم نشر خدمة Push على Firebase (Cloud Functions)؛ بدونها يعمل التنبيه أثناء فتح FlexDesk. بعد التأكيد نفّذ الباقة ثم اضغط «تم التنفيذ».</span></div>
+    <section class="store-customer-requests-panel">
+      <div class="store-customer-requests-heading">
+        <div><span class="store-dashboard-kicker">CUSTOMER ACCOUNTS</span><h2>طلبات تفعيل حسابات العملاء</h2><p id="storeCustomerRequestsCount">جارٍ تجهيز القائمة…</p></div>
+        <button class="btn btn-soft" type="button" onclick="refreshStoreCustomerAccounts()">تحديث طلبات التفعيل</button>
+      </div>
+      <div class="store-customer-requests-note">افتح واتساب وتأكد أن الرسالة وصلت من نفس رقم الموبايل المسجل بالحساب قبل الضغط على «تفعيل الحساب».</div>
+      <div id="storeCustomerRequestsList" class="store-customer-requests-list"><div class="store-customer-requests-empty">افتح صفحة طلبات المتجر لتحميل طلبات التفعيل.</div></div>
+    </section>
     <div class="store-order-stats store-order-stats-pro">
       <div class="store-stat-main"><small>إجمالي الطلبات</small><strong id="storeAllCount">0</strong><span>آخر 200 طلب</span></div>
       <div class="store-stat-pending"><small>تحتاج مراجعة</small><strong id="storePendingCount">0</strong><span>بانتظار الدفع</span></div>
