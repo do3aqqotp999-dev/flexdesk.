@@ -23,6 +23,7 @@ const STORE_PAYMENTS = {
 const WHATSAPP_URL = 'https://wa.me/201559522024';
 let storeDb = null;
 let storeFs = null;
+let getCustomerDashboardCall = null;
 let selectedPackage = null;
 let baseSelectedPackage = null;
 let customerStatus = null;
@@ -46,7 +47,7 @@ function showStoreToast(message) {
 }
 
 function showStoreView(view) {
-  const views = ['shop', 'rewards', 'track', 'reviews'];
+  const views = ['shop', 'account', 'rewards', 'track', 'reviews'];
   views.forEach(key => $(`view-${key}`)?.classList.toggle('hidden', key !== view));
   document.querySelectorAll('.nav-link, .bottom-nav-item[data-view]').forEach(button => {
     button.classList.toggle('active', button.dataset.view === view);
@@ -468,6 +469,83 @@ function goTrackOrder() {
 }
 function closeSuccess() { $('successBackdrop').classList.add('hidden'); }
 
+
+function dashboardStatusLabel(status) {
+  const labels = { pending_review: 'بانتظار مراجعة الدفع', payment_verified: 'تم تأكيد الدفع — جاري التنفيذ', completed: 'تم تنفيذ الباقة', rejected: 'الطلب مرفوض' };
+  return labels[String(status || '')] || 'حالة الطلب غير متاحة';
+}
+function formatDashboardDate(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium' }).format(date);
+}
+function renderCustomerDashboard(data) {
+  const host = $('customerDashboardResult');
+  if (!host) return;
+  const summary = data.summary || {};
+  const orders = Array.isArray(data.orders) ? data.orders : [];
+  const progress = Math.max(0, Math.min(5, Number(summary.paidPackagesTowardFree) || 0));
+  const freeCount = Math.max(0, Number(summary.freePackagesAvailable) || 0);
+  const completedCount = Math.max(0, Number(summary.completedOrders) || 0);
+  const totalGb = Math.max(0, Number(summary.totalCompletedGb) || 0);
+  const orderRows = orders.length ? orders.map(order => {
+    const isFree = order.isFreeRedemption === true;
+    const gb = Math.max(0, Number(order.packageGb) || 0);
+    const amount = Math.max(0, Number(order.totalDue) || 0);
+    return '<article class="account-order"><div class="account-order-main"><strong>' + gb + ' GB</strong>' +
+      '<span>كود الطلب: <bdi>' + safeText(order.orderCode || '', 20) + '</bdi></span>' +
+      '<small>' + formatDashboardDate(order.createdAt) + '</small></div>' +
+      '<div class="account-order-side"><b>' + (isFree ? 'مجانًا' : moneyText(amount)) + '</b>' +
+      '<span class="account-order-status status-' + safeText(order.status || 'unknown', 24) + '">' +
+      safeText(dashboardStatusLabel(order.status)) + '</span></div></article>';
+  }).join('') : '<div class="account-empty">لسه مفيش طلبات مسجلة على الرقم ده.</div>';
+  host.innerHTML =
+    '<section class="account-welcome panel-glass"><div><span class="eyebrow">FLEXI NET • حساب العميل</span>' +
+    '<h2>أهلًا بيك يا ' + safeText(data.customerName || 'عميلنا العزيز', 80) + '</h2>' +
+    '<p>دي ملخص طلباتك ومكافآتك المسجلة عندنا.</p></div><span class="account-welcome-icon">✦</span></section>' +
+    '<section class="account-stats"><article class="account-stat"><small>إجمالي الجيجا المنفذة</small><strong>' +
+    totalGb.toLocaleString('en-US') + ' GB</strong></article><article class="account-stat"><small>الباقات المكتملة</small><strong>' +
+    completedCount.toLocaleString('en-US') + '</strong></article><article class="account-stat"><small>باقات مجانية متاحة</small><strong>' +
+    freeCount.toLocaleString('en-US') + '</strong></article></section>' +
+    '<section class="account-reward panel-glass"><div class="account-reward-heading"><div><span class="eyebrow">مكافأة الولاء</span>' +
+    '<h3>اشحن 5 باقات وخد السادسة مجانًا</h3></div><strong>' + progress + '/5</strong></div>' +
+    '<div class="account-progress"><span style="width:' + (progress * 20) + '%"></span></div><p>' +
+    (freeCount > 0 ? 'عندك ' + freeCount + ' باقة مجانية متاحة للاستبدال.' : 'فاضلك ' + (5 - progress) + ' باقة مكتملة علشان تستحق الباقة المجانية.') +
+    '</p><small>التقدم محسوب من الطلبات المدفوعة والمكتملة فقط.</small></section>' +
+    '<section class="account-orders-section"><div class="section-heading"><div><span class="eyebrow">ORDER HISTORY</span>' +
+    '<h3>سجل طلباتك</h3><p>آخر ' + (Number(summary.ordersShown) || 0) + ' طلب على الرقم ده.</p></div></div>' +
+    '<div class="account-orders">' + orderRows + '</div>' +
+    (summary.hasMoreOrders ? '<p class="account-more-note">يتم عرض أحدث 50 طلبًا فقط في الوقت الحالي.</p>' : '') + '</section>';
+  host.classList.remove('hidden');
+}
+async function loadCustomerDashboard(event) {
+  event.preventDefault();
+  const phone = normalizePhone($('accountPhone') && $('accountPhone').value);
+  const orderCode = String(($('accountProofCode') && $('accountProofCode').value) || '').trim().toUpperCase();
+  const error = $('customerAccountError');
+  const button = $('accountLookupButton');
+  const host = $('customerDashboardResult');
+  if (error) error.textContent = '';
+  if (host) { host.classList.add('hidden'); host.innerHTML = ''; }
+  if (!validEgyptianMobile(phone)) { if (error) error.textContent = 'اكتب رقم موبايل مصري صحيح مكوّن من 11 رقمًا.'; return; }
+  if (!validOrderCode(orderCode)) { if (error) error.textContent = 'اكتب كود طلب صحيح مكوّن من 12 رمزًا.'; return; }
+  if (typeof getCustomerDashboardCall !== 'function') { if (error) error.textContent = 'خدمة حساب العميل لم تُنشر على Firebase بعد.'; return; }
+  if (button) { button.disabled = true; button.textContent = 'جارٍ تحميل حسابك…'; }
+  try {
+    const response = await getCustomerDashboardCall({ phone: phone, orderCode: orderCode });
+    renderCustomerDashboard(response.data || {});
+  } catch (loadError) {
+    console.error('Customer dashboard lookup failed', loadError);
+    const code = String(loadError && loadError.code || '');
+    if (error) error.textContent = code.includes('permission-denied') || code.includes('invalid-argument')
+      ? 'رقم الموبايل أو كود الطلب غير صحيح. راجع البيانات وحاول تاني.'
+      : 'تعذر تحميل الحساب الآن. تأكد من الاتصال وحاول مرة أخرى.';
+  } finally {
+    if (button) { button.disabled = false; button.textContent = 'عرض حسابي'; }
+  }
+}
+
 function initPaymentOptions() {
   document.querySelectorAll('input[name="paymentMethod"]').forEach(input => input.addEventListener('change', () => {
     currentTransferMethod = input.value;
@@ -488,13 +566,16 @@ async function initStoreFirebase() {
     return;
   }
   try {
-    const [appSdk, firestoreSdk] = await Promise.all([
+    const [appSdk, firestoreSdk, functionsSdk] = await Promise.all([
       import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
-      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js')
+      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js'),
+      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-functions.js')
     ]);
     const app = appSdk.initializeApp(config, 'FlexiNetStore');
     storeDb = firestoreSdk.getFirestore(app);
     storeFs = { ...firestoreSdk };
+    const cloudFunctions = functionsSdk.getFunctions(app, 'us-central1');
+    getCustomerDashboardCall = functionsSdk.httpsCallable(cloudFunctions, 'getCustomerDashboard');
     document.body.dataset.firebase = 'ready';
   } catch (error) {
     console.error('Store Firebase initialization failed', error);
@@ -509,6 +590,7 @@ window.closeCheckout = closeCheckout;
 window.submitStoreOrder = submitStoreOrder;
 window.trackOrder = trackOrder;
 window.lookupRewards = lookupRewards;
+window.loadCustomerDashboard = loadCustomerDashboard;
 window.copyTransferAccount = copyTransferAccount;
 window.copyOrderCode = copyOrderCode;
 window.sendReceiptWhatsApp = sendReceiptWhatsApp;
