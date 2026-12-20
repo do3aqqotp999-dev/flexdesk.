@@ -31,8 +31,8 @@ let firestore = null;
 const ADMIN_EMAIL = 'do3aqqotp999@gmail.com';
 
 async function hashStoreCustomerPhone(phone) {
-  const normalized = String(phone || '').replace(/\\D/g, '');
-  if (!/^01[0125]\\d{8}$/.test(normalized)) {
+  const normalized = String(phone || '').replace(/\D/g, '');
+  if (!/^01[0125]\d{8}$/.test(normalized)) {
     throw new Error('رقم موبايل العميل غير صالح؛ لا يمكن تحديث المكافآت.');
   }
   if (!window.crypto?.subtle) {
