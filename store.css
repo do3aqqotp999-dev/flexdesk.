@@ -1428,3 +1428,158 @@ body {
   .loyalty-promo strong { font-size: 12px; }
   .loyalty-promo span { font-size: 7px; }
 }
+
+
+/* Flexi Net Store v34 — WE + Netflix only */
+.we-service-banner {
+  display: grid;
+  grid-template-columns: 94px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 18px;
+  margin: 18px 0 20px;
+  padding: 19px 22px;
+  overflow: hidden;
+  position: relative;
+  border: 1px solid rgba(101, 219, 255, .76);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 7% 50%, rgba(197, 88, 255, .42), transparent 30%),
+    radial-gradient(circle at 88% 10%, rgba(17, 180, 255, .24), transparent 34%),
+    linear-gradient(112deg, #111568 0%, #132e9d 48%, #07194e 100%);
+  box-shadow: 0 0 0 2px rgba(37, 160, 255, .1), 0 0 28px rgba(31, 128, 255, .3), inset 0 1px rgba(255,255,255,.24);
+}
+.we-service-banner:after {
+  content: "";
+  position: absolute;
+  left: -45px;
+  bottom: -86px;
+  width: 210px;
+  height: 150px;
+  border: 2px solid rgba(99, 218, 255, .34);
+  border-radius: 50%;
+  box-shadow: 0 0 27px rgba(48, 188, 255, .25);
+  pointer-events: none;
+}
+.we-service-logo {
+  width: 82px;
+  height: 82px;
+  display: grid;
+  place-items: center;
+  border-radius: 25px;
+  color: #fff;
+  font-size: 29px;
+  font-weight: 950;
+  font-style: italic;
+  letter-spacing: -2px;
+  border: 1px solid rgba(255,255,255,.66);
+  background: linear-gradient(145deg, #a34bff, #5a20d5 58%, #1c36ad);
+  box-shadow: 0 0 26px rgba(173, 91, 255, .48), inset 0 1px 0 rgba(255,255,255,.52), 0 10px 22px rgba(0,0,0,.3);
+  text-shadow: 0 2px 12px rgba(255,255,255,.28);
+  position: relative;
+  z-index: 1;
+}
+.we-service-copy { min-width: 0; position: relative; z-index: 1; }
+.we-service-copy .eyebrow { color: #8eeaff; }
+.we-service-copy h2 {
+  margin: 2px 0 3px;
+  color: #fff;
+  font-size: 25px;
+  line-height: 1.35;
+  text-shadow: 0 2px 13px rgba(0,0,0,.2);
+}
+.we-service-copy p { margin: 0; color: #d5e7ff; font-size: 11px; line-height: 1.8; }
+.we-service-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+.we-service-tags span {
+  display: inline-flex; align-items: center;
+  padding: 4px 9px;
+  border: 1px solid rgba(160, 226, 255, .38);
+  border-radius: 999px;
+  color: #e7f8ff;
+  background: rgba(0, 18, 75, .35);
+  font-size: 9px;
+  font-weight: 800;
+}
+.we-service-status {
+  display: grid;
+  gap: 7px;
+  justify-items: end;
+  position: relative;
+  z-index: 1;
+}
+.we-service-status .live-dot { font-size: 9px; color: #a7ffdf; }
+.we-service-status small { color: #c2d8ff; font-size: 9px; }
+
+.netflix-promo {
+  position: relative;
+  display: grid;
+  grid-template-columns: 76px minmax(0,1fr) auto;
+  gap: 17px;
+  align-items: center;
+  margin: 22px 0 24px;
+  padding: 20px 22px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 93, 109, .66);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 8% 45%, rgba(225, 29, 47, .34), transparent 32%),
+    radial-gradient(circle at 100% 0%, rgba(110, 45, 255, .22), transparent 42%),
+    linear-gradient(112deg, #260b2b, #101441 66%, #08133b);
+  box-shadow: 0 0 0 2px rgba(255, 59, 78, .07), 0 0 26px rgba(208, 31, 59, .22), inset 0 1px rgba(255,255,255,.14);
+}
+.netflix-mark {
+  width: 68px; height: 68px; display: grid; place-items: center;
+  border-radius: 21px;
+  color: #fff; font-size: 43px; font-weight: 950; font-family: Arial, sans-serif;
+  background: linear-gradient(145deg, #ff4456, #c90029 72%, #710018);
+  border: 1px solid rgba(255,255,255,.5);
+  box-shadow: 0 0 24px rgba(255, 29, 63, .38), inset 0 1px rgba(255,255,255,.42);
+  text-shadow: 0 2px 12px rgba(0,0,0,.25);
+}
+.netflix-copy { min-width: 0; }
+.netflix-copy .eyebrow { color: #ff9eab; }
+.netflix-copy h2 { color: #fff; margin: 2px 0 3px; font-size: 23px; }
+.netflix-copy p { color: #e1c8d4; font-size: 10px; line-height: 1.8; margin: 0; }
+.netflix-cta {
+  display: inline-flex; justify-content: center; align-items: center; gap: 8px;
+  white-space: nowrap; padding: 11px 16px; border-radius: 14px;
+  color: #fff; font-size: 10px; font-weight: 900;
+  border: 1px solid rgba(255, 166, 178, .75);
+  background: linear-gradient(105deg, #ff455b, #cf1236 65%, #8e0828);
+  box-shadow: 0 8px 20px rgba(224, 18, 51, .28), inset 0 1px rgba(255,255,255,.35);
+}
+.netflix-cta:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+@media (max-width: 600px) {
+  .we-service-banner {
+    grid-template-columns: 57px minmax(0,1fr);
+    gap: 11px;
+    padding: 13px 12px;
+    border-radius: 19px;
+    margin: 13px 0 16px;
+  }
+  .we-service-logo {
+    width: 54px; height: 54px; border-radius: 17px;
+    font-size: 21px; letter-spacing: -1px;
+  }
+  .we-service-copy h2 { font-size: 18px; }
+  .we-service-copy p { font-size: 9px; }
+  .we-service-tags { gap: 5px; margin-top: 6px; }
+  .we-service-tags span { font-size: 7px; padding: 3px 7px; }
+  .we-service-status { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; justify-items: initial; }
+  .we-service-status small { font-size: 8px; }
+  .netflix-promo {
+    grid-template-columns: 52px minmax(0,1fr);
+    gap: 11px;
+    padding: 14px 12px;
+    border-radius: 19px;
+  }
+  .netflix-mark { width: 49px; height: 49px; border-radius: 15px; font-size: 31px; }
+  .netflix-copy h2 { font-size: 18px; }
+  .netflix-copy p { font-size: 8px; }
+  .netflix-cta {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 42px;
+    font-size: 10px;
+  }
+}
