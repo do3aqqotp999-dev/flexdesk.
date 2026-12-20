@@ -73,18 +73,24 @@ exports.getCustomerDashboard = onCall(
     const proofSnapshot = await db.collection('storeOrders').doc(orderCode).get();
 
     // Keep the same generic response for a missing order and a mismatched phone.
-    if (!proofSnapshot.exists || proofSnapshot.get('phoneHash') !== phoneHash) {
+    if (!proofSnapshot.exists || (proofSnapshot.get('phoneHash') !== phoneHash && normalizeEgyptianPhone(proofSnapshot.get('customerPhone')) !== phone)) {
       throw new HttpsError('permission-denied', 'رقم الموبايل أو كود الطلب غير صحيح.');
     }
 
-    const [ordersSnapshot, customerSnapshot] = await Promise.all([
-      db.collection('storeOrders')
-        .where('phoneHash', '==', phoneHash)
-        .get(),
+    const [hashedOrdersSnapshot, legacyOrdersSnapshot, customerSnapshot] = await Promise.all([
+      db.collection('storeOrders').where('phoneHash', '==', phoneHash).get(),
+      db.collection('storeOrders').where('customerPhone', '==', phone).get(),
       db.collection('storeCustomerStatus').doc(phoneHash).get()
     ]);
 
-    const allOrders = ordersSnapshot.docs.map((doc) => {
+    // Include older orders created before phoneHash was added, using the exact
+    // normalized customerPhone value after the order-code proof succeeds.
+    const uniqueOrderDocs = new Map();
+    for (const snapshot of [hashedOrdersSnapshot, legacyOrdersSnapshot]) {
+      for (const doc of snapshot.docs) uniqueOrderDocs.set(doc.id, doc);
+    }
+
+    const allOrders = [...uniqueOrderDocs.values()].map((doc) => {
       const order = doc.data() || {};
       const toIso = (value) => value && typeof value.toDate === 'function'
         ? value.toDate().toISOString()
