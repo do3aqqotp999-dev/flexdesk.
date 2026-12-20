@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#10051f">
+  <meta name="theme-color" content="#28105b">
   <meta name="description" content="Flexi Net Store — اختار باقتك واطلبها بسهولة.">
   <title>Flexi Net Store — اشحن جيجاتك الآن</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./store.css?v=27">
+  <link rel="stylesheet" href="./store.css?v=29">
   <script src="./firebase-config.js?v=17"></script>
   <script defer src="./store.js?v=29"></script>
 </head>
@@ -19,10 +19,11 @@
       </a>
       <nav class="store-nav" aria-label="القائمة الرئيسية">
         <button class="nav-link active" data-view="shop" onclick="showStoreView('shop')">الرئيسية</button>
-        <button class="nav-link" data-view="rewards" onclick="showStoreView('rewards')">المكافآت</button>
+        <button class="nav-link" data-view="rewards" onclick="showStoreView('rewards')">مكافآتي</button>
         <button class="nav-link" data-view="track" onclick="showStoreView('track')">طلباتي</button>
+        <button class="nav-link" data-view="reviews" onclick="showStoreView('reviews')">آراء العملاء</button>
       </nav>
-      <a class="support-mini" href="https://wa.me/201559522024?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D8%8C%20%D8%B9%D9%86%D8%AF%D9%8A%20%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20Flexi%20Net%20Store" target="_blank" rel="noopener">الدعم</a>
+      <a class="support-mini" href="https://wa.me/201559522024?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D8%8C%20%D8%B9%D9%86%D8%AF%D9%8A%20%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20Flexi%20Net%20Store" target="_blank" rel="noopener">تواصل معنا</a>
     </header>
 
     <main>
@@ -31,39 +32,62 @@
           <div class="hero-orbit orbit-a"></div><div class="hero-orbit orbit-b"></div>
           <div class="hero-copy">
             <span class="eyebrow"><i></i> FLEXI NET STORE</span>
-            <h1>اشحن جيجاتك الآن<br><em>بسهولة وأمان</em></h1>
-            <p>اختار باقتك، ابعت إثبات التحويل، وتابع طلبك خطوة بخطوة.</p>
-            <div class="hero-points"><span>دفع يدوي آمن</span><span>إثبات تحويل</span><span>متابعة الطلب</span></div>
-            <button class="btn btn-glow" onclick="document.getElementById('packages').scrollIntoView({behavior:'smooth'})">اختار باقتك <b>←</b></button>
+            <h1>كل باقاتك وخدماتك<br><em>في مكان واحد</em></h1>
+            <p>اختار الشبكة أو الخدمة، شوف التفاصيل، واطلب بسهولة وأمان.</p>
+            <div class="hero-points"><span>أسعار واضحة</span><span>متابعة الطلب</span><span>مكافآت مستمرة</span></div>
+            <button class="btn btn-glow" onclick="document.getElementById('providers').scrollIntoView({behavior:'smooth'})">استكشف الخدمات <b>←</b></button>
           </div>
           <div class="hero-art" aria-hidden="true"><img src="./store-hero.webp" alt="" fetchpriority="high"></div>
           <div class="hero-discount"><b>10</b><span>جنيه خصم<br>على كل شحنة</span><small>لكل عملية شحن مدفوعة</small></div>
         </div>
 
         <div class="trust-row">
-          <div><span class="trust-icon">✓</span><b>طلب واضح</b><small>كل التفاصيل قبل الإرسال</small></div>
-          <div><span class="trust-icon">↗</span><b>دفع مرن</b><small>إنستا باي أو فودافون كاش</small></div>
-          <div><span class="trust-icon">◷</span><b>متابعة سهلة</b><small>اعرف حالة طلبك بالكود</small></div>
+          <div><span class="trust-icon">🎧</span><b>دعم فني</b><small>تواصل عبر واتساب</small></div>
+          <div><span class="trust-icon">⚡</span><b>تنفيذ سريع</b><small>متابعة حالة الطلب</small></div>
+          <div><span class="trust-icon">🛡</span><b>دفع موثّق</b><small>مراجعة التحويل يدويًا</small></div>
+          <div><span class="trust-icon">🎁</span><b>مكافآت</b><small>عروض للعملاء المستمرين</small></div>
         </div>
 
-        <section class="section-block" id="packages">
-          <div class="section-heading"><div><span class="eyebrow">اختار اللي يناسبك</span><h2>الباقات المتاحة</h2><p>أسعار واضحة ومحددة قبل ما تطلب.</p></div><span class="live-dot">متاح للطلب</span></div>
+        <section class="section-block" id="providers">
+          <div class="section-heading"><div><span class="eyebrow">اختار الشبكة</span><h2>باقات شركات الاتصالات</h2><p>اضغط على شعار الشركة لعرض الباقات والأسعار المتاحة.</p></div><span class="live-dot">اختر شركتك</span></div>
+          <div class="provider-grid" role="group" aria-label="اختيار شركة الاتصالات">
+            <button class="provider-card provider-we active" type="button" data-provider="we" aria-pressed="true" onclick="selectProvider('we')"><span class="provider-logo">WE</span><strong>باقات WE</strong><small>الأسعار المتاحة الآن</small></button>
+            <button class="provider-card provider-vodafone" type="button" data-provider="vodafone" aria-pressed="false" onclick="selectProvider('vodafone')"><span class="provider-logo">◉</span><strong>فودافون</strong><small>عرض باقات فودافون</small></button>
+            <button class="provider-card provider-etisalat" type="button" data-provider="etisalat" aria-pressed="false" onclick="selectProvider('etisalat')"><span class="provider-logo">e&amp;</span><strong>اتصالات</strong><small>عرض باقات اتصالات</small></button>
+            <button class="provider-card provider-orange" type="button" data-provider="orange" aria-pressed="false" onclick="selectProvider('orange')"><span class="provider-logo">orange</span><strong>أورانج</strong><small>عرض باقات أورانج</small></button>
+          </div>
+        </section>
+
+        <section class="section-block packages-section" id="packages">
+          <div class="section-heading"><div><span class="eyebrow">اختار اللي يناسبك</span><h2 id="packageSectionTitle">باقات WE المتاحة</h2><p id="packageDescription">أسعار WE المعتمدة حاليًا — والخصم يظهر قبل تأكيد الطلب.</p></div><span class="live-dot">متاح للطلب</span></div>
           <div class="package-grid" id="packageGrid"></div>
         </section>
 
+        <section class="netflix-promo" aria-labelledby="netflixTitle">
+          <div class="netflix-mark">N</div>
+          <div class="netflix-copy"><span class="eyebrow">اشتراكات شهرية</span><h2 id="netflixTitle">Netflix</h2><p>اشتراك شهري — اسأل عن الخطة والسعر المتاح قبل الطلب.</p></div>
+          <a class="netflix-cta" href="https://wa.me/201559522024?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B9%D8%B1%D9%81%20%D8%A3%D8%B3%D8%B9%D8%A7%D8%B1%20%D8%A7%D8%B4%D8%AA%D8%B1%D8%A7%D9%83%20Netflix%20%D8%A7%D9%84%D8%B4%D9%87%D8%B1%D9%8A." target="_blank" rel="noopener">اسأل عن الاشتراك <b>←</b></a>
+        </section>
+
         <section class="welcome-offer-strip">
-          <div class="gift-icon">✦</div>
-          <div><small>خصم على كل شحنة</small><strong>خصم 10 جنيه على كل عملية شحن</strong><span>يُطبق تلقائيًا على كل طلب مدفوع.</span></div>
+          <div class="gift-icon">🎁</div>
+          <div><small>خصم على كل شحنة</small><strong>خصم 10 جنيه على كل عملية شحن</strong><span>يُطبق تلقائيًا على كل طلب مدفوع من باقات WE.</span></div>
           <b class="offer-value">-10 ج</b>
         </section>
 
         <section class="section-block benefits-block">
           <div class="section-heading"><div><span class="eyebrow">ليه Flexi Net؟</span><h2>تجربة طلب مريحة</h2></div></div>
           <div class="benefit-grid">
-            <article><span>⌁</span><b>اختيار سريع</b><small>حدد الجيجا والسعر في ثواني.</small></article>
-            <article><span>▧</span><b>إيصال التحويل</b><small>ارفع صورة التحويل مع الطلب.</small></article>
-            <article><span>✓</span><b>مراجعة بشرية</b><small>يتم التأكد من وصول المبلغ قبل التنفيذ.</small></article>
+            <article><span>⚡</span><b>اختيار سريع</b><small>اختار الشركة والباقـة في خطوات بسيطة.</small></article>
+            <article><span>💳</span><b>طرق دفع واضحة</b><small>InstaPay أو Vodafone Cash، مع إرسال الإيصال عبر واتساب.</small></article>
+            <article><span>✓</span><b>مراجعة بشرية</b><small>يتم التأكد من وصول المبلغ قبل تنفيذ الطلب.</small></article>
           </div>
+        </section>
+
+        <section class="review-teaser section-block">
+          <div class="review-teaser-icon">★</div>
+          <div><span class="eyebrow">رأيك يهمنا</span><h2>آراء عملائنا</h2><p>بنضيف التقييمات بعد مراجعتها والتأكد من تجربة صاحب الطلب.</p></div>
+          <button class="btn btn-glow" type="button" onclick="showStoreView('reviews')">شوف آراء العملاء</button>
         </section>
       </section>
 
@@ -86,7 +110,25 @@
         <div class="page-hero track-hero"><span class="track-icon">▤</span><div><span class="eyebrow">ORDER TRACKING</span><h1>تابع طلبك</h1><p>اكتب كود الطلب اللي ظهر لك بعد الإرسال.</p></div></div>
         <form class="track-form panel-glass" id="trackForm" onsubmit="trackOrder(event)"><label for="trackCode">كود الطلب</label><div class="track-input-row"><input id="trackCode" placeholder="كود الطلب (12 رمزًا)" maxlength="12" required><button class="btn btn-glow" type="submit">بحث</button></div><div class="track-result" id="trackResult" aria-live="polite"></div></form>
       </section>
+
+      <section class="store-view hidden" id="view-reviews">
+        <div class="page-hero reviews-hero"><span class="review-hero-star">★</span><div><span class="eyebrow">CUSTOMER VOICES</span><h1>آراء العملاء</h1><p>ثقتكم وتقييمكم بيساعدونا نطوّر الخدمة باستمرار.</p></div></div>
+        <div class="reviews-empty panel-glass">
+          <div class="reviews-stars" aria-hidden="true">★★★★★</div>
+          <h2>شاركنا تجربتك</h2>
+          <p>لسه ما نشرناش تقييمات في القسم ده. بنعرض آراء العملاء بعد مراجعتها والتأكد من ارتباطها بطلب حقيقي، علشان تفضل التقييمات موثوقة.</p>
+          <a class="btn btn-glow" href="https://wa.me/201559522024?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%AD%D8%A7%D8%A8%D8%A8%20%D8%A3%D8%B4%D8%A7%D8%B1%D9%83%20%D8%AA%D9%82%D9%8A%D9%8A%D9%85%D9%8A%20%D9%84%D8%AA%D8%AC%D8%B1%D8%A8%D8%AA%D9%8A%20%D9%85%D8%B9%20Flexi%20Net." target="_blank" rel="noopener">أرسل تقييمك عبر واتساب</a>
+        </div>
+      </section>
     </main>
+
+    <nav class="bottom-store-nav" aria-label="التنقل السريع">
+      <button class="bottom-nav-item active" data-view="shop" onclick="showStoreView('shop')"><span>⌂</span><small>الرئيسية</small></button>
+      <button class="bottom-nav-item" data-view="track" onclick="showStoreView('track')"><span>▤</span><small>طلباتي</small></button>
+      <button class="bottom-nav-item" data-view="rewards" onclick="showStoreView('rewards')"><span>🎁</span><small>مكافآتي</small></button>
+      <button class="bottom-nav-item" data-view="reviews" onclick="showStoreView('reviews')"><span>★</span><small>آراء العملاء</small></button>
+      <a class="bottom-nav-item" href="https://wa.me/201559522024" target="_blank" rel="noopener"><span>☏</span><small>الدعم</small></a>
+    </nav>
 
     <footer class="store-footer"><span class="footer-brand">Flexi<span>Net</span> Store</span><small>خدمة طلب باقات الإنترنت عبر مراجعة التحويل وإثبات الدفع.</small><a href="https://wa.me/201559522024" target="_blank" rel="noopener">الدعم عبر واتساب</a></footer>
   </div>
@@ -119,20 +161,6 @@
   </div>
 
   <div class="success-backdrop hidden" id="successBackdrop"><section class="success-card"><div class="success-check">✓</div><span class="eyebrow">ORDER RECEIVED</span><h2>طلبك وصل بنجاح</h2><p>تم تسجيل الطلب. اضغط الزر لإرسال تفاصيله على واتساب، ثم أرفق صورة إيصال التحويل داخل المحادثة.</p><div class="order-code-box"><small>كود الطلب</small><strong id="successOrderCode">—</strong><button type="button" onclick="copyOrderCode()">نسخ</button></div><div class="success-actions"><button class="btn btn-glow" type="button" onclick="sendReceiptWhatsApp()">إرسال تفاصيل الطلب على واتساب</button><button class="btn btn-secondary" type="button" onclick="goTrackOrder()">تابع الطلب</button><button class="btn btn-secondary" type="button" onclick="closeSuccess()">العودة للمتجر</button></div></section></div>
-
-  <div class="welcome-popup-backdrop hidden" id="welcomeOfferPopup" role="dialog" aria-modal="true" aria-labelledby="welcomeOfferTitle">
-    <section class="welcome-popup-card" role="document">
-      <button class="welcome-popup-close" id="welcomeOfferClose" type="button" aria-label="إغلاق">×</button>
-      <span class="welcome-popup-kicker">هدية ترحيب من FLEXI NET</span>
-      <div class="welcome-popup-gift" aria-hidden="true">🎁</div>
-      <div class="welcome-popup-discount"><strong>10</strong><span>جنيه خصم<br>على كل شحنة</span></div>
-      <h2 id="welcomeOfferTitle">أهلاً بيك في Flexi Net Store!</h2>
-      <p>استمتع بخصم 10 جنيه على كل شحنة مدفوعة. الخصم بيتطبق تلقائيًا عند تأكيد طلبك.</p>
-      <button class="welcome-popup-cta" id="welcomeOfferShop" type="button">اختار باقتك الآن <span>←</span></button>
-      <button class="welcome-popup-later" id="welcomeOfferLater" type="button">مش دلوقتي</button>
-      <small>شكرًا لثقتك في Flexi Net ❤️</small>
-    </section>
-  </div>
 
   <div class="toast-store" id="storeToast" role="status"></div>
 </body>

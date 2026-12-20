@@ -8,6 +8,14 @@ const STORE_PACKAGES = [
 ];
 const PER_ORDER_DISCOUNT = 10;
 
+const PROVIDER_CATALOG = {
+  we: { name: 'WE', title: 'باقات WE المتاحة', description: 'أسعار WE المعتمدة حاليًا — والخصم يظهر قبل تأكيد الطلب.', packages: STORE_PACKAGES },
+  vodafone: { name: 'فودافون', title: 'باقات فودافون', description: 'قائمة الأسعار قيد الإضافة بعد اعتماد تفاصيل الباقات.', packages: [] },
+  etisalat: { name: 'اتصالات', title: 'باقات اتصالات', description: 'قائمة الأسعار قيد الإضافة بعد اعتماد تفاصيل الباقات.', packages: [] },
+  orange: { name: 'أورانج', title: 'باقات أورانج', description: 'قائمة الأسعار قيد الإضافة بعد اعتماد تفاصيل الباقات.', packages: [] }
+};
+let activeProvider = 'we';
+
 const STORE_PAYMENTS = {
   instapay: { label: 'InstaPay', account: 'ahmed117118117@instapay', link: 'https://ipn.eg/S/ahmed117118117/instapay/8c0yeB' },
   vodafone_cash: { label: 'Vodafone Cash', account: '01500288887', link: '' }
@@ -37,57 +45,47 @@ function showStoreToast(message) {
   showStoreToast.timer = window.setTimeout(() => toast.classList.remove('show'), 3200);
 }
 
-function initWelcomeOfferPopup() {
-  const popup = $('welcomeOfferPopup');
-  if (!popup) return;
-
-  const seenKey = 'flexiNetWelcomeOfferSeen_v1';
-  let alreadySeen = false;
-  try { alreadySeen = localStorage.getItem(seenKey) === '1'; } catch {}
-
-  // Do not interrupt customers who opened a direct order-tracking link.
-  const params = new URLSearchParams(window.location.search);
-  if (alreadySeen || params.has('track')) return;
-
-  // Record the first display so refreshing or returning will not show it again.
-  try { localStorage.setItem(seenKey, '1'); } catch {}
-  popup.classList.remove('hidden');
-  document.body.classList.add('welcome-popup-open');
-
-  const closePopup = () => {
-    popup.classList.add('hidden');
-    document.body.classList.remove('welcome-popup-open');
-  };
-
-  $('welcomeOfferClose')?.addEventListener('click', closePopup);
-  $('welcomeOfferLater')?.addEventListener('click', closePopup);
-  popup.addEventListener('click', event => {
-    if (event.target === popup) closePopup();
+function showStoreView(view) {
+  const views = ['shop', 'rewards', 'track', 'reviews'];
+  views.forEach(key => $(`view-${key}`)?.classList.toggle('hidden', key !== view));
+  document.querySelectorAll('.nav-link, .bottom-nav-item[data-view]').forEach(button => {
+    button.classList.toggle('active', button.dataset.view === view);
   });
-  $('welcomeOfferShop')?.addEventListener('click', () => {
-    closePopup();
-    $('packages')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !popup.classList.contains('hidden')) closePopup();
-  });
-  window.setTimeout(() => $('welcomeOfferClose')?.focus({ preventScroll: true }), 80);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function showStoreView(view) {
-  ['shop','rewards','track'].forEach(key => $(`view-${key}`)?.classList.toggle('hidden', key !== view));
-  document.querySelectorAll('.nav-link').forEach(button => button.classList.toggle('active', button.dataset.view === view));
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+function selectProvider(providerKey) {
+  const provider = PROVIDER_CATALOG[providerKey];
+  if (!provider) return;
+  activeProvider = providerKey;
+  document.querySelectorAll('.provider-card').forEach(button => {
+    const selected = button.dataset.provider === providerKey;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+  const title = $('packageSectionTitle');
+  const description = $('packageDescription');
+  if (title) title.textContent = provider.title;
+  if (description) description.textContent = provider.description;
+  renderPackages();
+  $('packages')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function renderPackages() {
   const host = $('packageGrid');
   if (!host) return;
-  host.innerHTML = STORE_PACKAGES.map((plan, index) => `
+  const provider = PROVIDER_CATALOG[activeProvider] || PROVIDER_CATALOG.we;
+  if (!provider.packages.length) {
+    const message = `مرحبًا، أريد معرفة أسعار باقات ${provider.name} من Flexi Net Store.`;
+    const link = `${WHATSAPP_URL}?text=${encodeURIComponent(message)}`;
+    host.innerHTML = `<div class="provider-pending"><span class="pending-icon">✦</span><div><strong>قريبًا — ${safeText(provider.title)}</strong><p>هنضيف الباقات والأسعار هنا بعد تأكيد قائمة الأسعار، بدل عرض أسعار غير دقيقة.</p><a href="${link}" target="_blank" rel="noopener">اسأل عن الأسعار عبر واتساب ←</a></div></div>`;
+    return;
+  }
+  host.innerHTML = provider.packages.map((plan, index) => `
     <button class="package-card ${plan.gb === 50 ? 'popular' : ''}" type="button" onclick="openCheckout(${plan.gb})">
       <span class="package-icon">⌁</span>
       <strong>${plan.gb} GB</strong>
-      <span class="gb-label">باقة إنترنت WE</span>
+      <span class="gb-label">باقة إنترنت ${safeText(provider.name)}</span>
       <span class="package-price">${moneyText(plan.price)}</span>
     </button>`).join('');
 }
@@ -505,6 +503,7 @@ async function initStoreFirebase() {
 }
 
 window.showStoreView = showStoreView;
+window.selectProvider = selectProvider;
 window.openCheckout = openCheckout;
 window.closeCheckout = closeCheckout;
 window.submitStoreOrder = submitStoreOrder;
@@ -516,7 +515,6 @@ window.sendReceiptWhatsApp = sendReceiptWhatsApp;
 window.goTrackOrder = goTrackOrder;
 window.closeSuccess = closeSuccess;
 
-initWelcomeOfferPopup();
 renderPackages();
 initPaymentOptions();
 initStoreFirebase();
