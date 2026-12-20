@@ -30,6 +30,21 @@ let firestoreSdk = null;
 let firestore = null;
 const ADMIN_EMAIL = 'do3aqqotp999@gmail.com';
 
+async function hashStoreCustomerPhone(phone) {
+  const normalized = String(phone || '').replace(/\\D/g, '');
+  if (!/^01[0125]\\d{8}$/.test(normalized)) {
+    throw new Error('رقم موبايل العميل غير صالح؛ لا يمكن تحديث المكافآت.');
+  }
+  if (!window.crypto?.subtle) {
+    throw new Error('المتصفح لا يدعم التحقق الآمن من رقم العميل.');
+  }
+  const bytes = new TextEncoder().encode(normalized);
+  const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)]
+    .map(value => value.toString(16).padStart(2, '0'))
+    .join('');
+}
+
 function setError(message) { errorBox.textContent = message || ''; }
 function renderRememberButton() {
   if (!rememberButton) return;
@@ -387,9 +402,11 @@ async function initializeFirebaseAuth() {
           let claimRef = null;
           let claimSnap = null;
           let customerSnap = null;
-          if (Number(order.welcomeDiscount || 0) > 0 && order.phoneHash) {
-            claimRef = fsSdk.doc(firestore, 'storeWelcomeClaims', order.phoneHash);
-            const customerRef = fsSdk.doc(firestore, 'storeCustomerStatus', order.phoneHash);
+          if (Number(order.welcomeDiscount || 0) > 0) {
+            // Derive the key from the phone number instead of trusting a client-supplied hash.
+            const customerHash = await hashStoreCustomerPhone(order.customerPhone);
+            claimRef = fsSdk.doc(firestore, 'storeWelcomeClaims', customerHash);
+            const customerRef = fsSdk.doc(firestore, 'storeCustomerStatus', customerHash);
             claimSnap = await transaction.get(claimRef);
             customerSnap = await transaction.get(customerRef);
           }
@@ -417,9 +434,10 @@ async function initializeFirebaseAuth() {
           if (!order.isFreeRedemption && Number(order.totalDue || 0) > 0 && order.paymentStatus !== 'verified') {
             throw new Error('أكد وصول المبلغ أولًا، ثم نفّذ الباقة.');
           }
-          if (!order.phoneHash || !/^[a-f0-9]{64}$/.test(order.phoneHash)) throw new Error('بيانات العميل غير مكتملة؛ لا يمكن تحديث المكافآت بأمان.');
-          const customerRef = fsSdk.doc(firestore, 'storeCustomerStatus', order.phoneHash);
-          const welcomeClaimRef = fsSdk.doc(firestore, 'storeWelcomeClaims', order.phoneHash);
+          // Recompute the reward key from the verified order phone; never trust the client-supplied hash.
+          const customerHash = await hashStoreCustomerPhone(order.customerPhone);
+          const customerRef = fsSdk.doc(firestore, 'storeCustomerStatus', customerHash);
+          const welcomeClaimRef = fsSdk.doc(firestore, 'storeWelcomeClaims', customerHash);
           const customerSnap = await transaction.get(customerRef);
           const welcomeClaimSnap = await transaction.get(welcomeClaimRef);
           const customer = customerSnap.exists() ? customerSnap.data() : {};
@@ -481,7 +499,7 @@ async function initializeFirebaseAuth() {
               }
             } else {
               transaction.set(welcomeClaimRef, {
-                phoneHash: order.phoneHash, orderCode: order.orderCode, status: 'used',
+                phoneHash: customerHash, orderCode: order.orderCode, status: 'used',
                 createdAt: fsSdk.serverTimestamp(), usedAt: fsSdk.serverTimestamp()
               });
             }
