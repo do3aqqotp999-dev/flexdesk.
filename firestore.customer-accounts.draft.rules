@@ -320,8 +320,7 @@ service cloud.firestore {
     }
 
     match /storeOrderPublicStatus/{orderCode} {
-      // Kept compatible with existing customers who track using the 12-character order code.
-      // New account and history screens verify ownership against storeOrders first.
+      // Customer tracking remains code-based, but access requires an active account that owns the private order.
       // Only the verified admin or the active customer who owns the private order can read its status.
       // This keeps rewardSummary and order details from being exposed by a public order code.
       allow get: if isAdmin() || (
