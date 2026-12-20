@@ -20,6 +20,7 @@ let profileUnsubscribe = null;
 let adminUsersCache = [];
 let storeOrdersUnsubscribe = null;
 let storeOrdersCache = [];
+let storeCustomerRequestsCache = [];
 let storeOrdersFilter = 'all';
 let storeOrdersSearch = '';
 let storeOrdersLastError = null;
@@ -988,10 +989,69 @@ function startStoreOrderMonitor() {
   });
 }
 
+function renderStoreCustomerRequests() {
+  const host = document.getElementById('storeCustomerRequestsList');
+  const count = document.getElementById('storeCustomerRequestsCount');
+  if (!host) return;
+  const requests = storeCustomerRequestsCache || [];
+  if (count) count.textContent = requests.length + ' حساب بانتظار المراجعة أو إعادة التواصل';
+  if (!requests.length) {
+    host.innerHTML = '<div class="store-customer-requests-empty">لا توجد طلبات تفعيل معلّقة حاليًا.</div>';
+    return;
+  }
+  host.innerHTML = requests.map(account => {
+    const phone = String(account.phone || '');
+    const waPhone = phone.startsWith('0') ? '20' + phone.slice(1) : phone;
+    const waMessage = encodeURIComponent('مرحبًا، بخصوص طلب تفعيل حساب Flexi Net Store.');
+    const date = formatAdminDate(account.createdAt);
+    const status = account.activationStatus === 'rejected' ? 'مرفوض — ينتظر التواصل' : 'بانتظار التحقق';
+    return '<article class="store-customer-request">' +
+      '<div class="store-customer-request-info"><strong>' + escapeHtml(account.displayName || 'عميل جديد') + '</strong>' +
+      '<bdi>' + escapeHtml(phone) + '</bdi><small>' + escapeHtml(date) + ' · ' + status + '</small></div>' +
+      '<div class="store-customer-request-actions">' +
+      '<a class="btn btn-soft" href="https://wa.me/' + encodeURIComponent(waPhone) + '?text=' + waMessage + '" target="_blank" rel="noopener">فتح واتساب</a>' +
+      '<button class="btn btn-primary" type="button" onclick="setStoreCustomerActivation(\'' + escapeHtml(account.uid) + '\',\'active\')">تفعيل الحساب</button>' +
+      '<button class="btn btn-soft" type="button" onclick="setStoreCustomerActivation(\'' + escapeHtml(account.uid) + '\',\'rejected\')">رفض</button>' +
+      '</div></article>';
+  }).join('');
+}
+async function refreshStoreCustomerAccounts() {
+  if (!currentUser || (currentUser.email || '').toLowerCase() !== ADMIN_EMAIL) return;
+  const host = document.getElementById('storeCustomerRequestsList');
+  if (!host) return;
+  if (!window.flexStoreAdmin?.listStoreCustomerAccounts) {
+    host.textContent = 'حدّث ملف auth.js لعرض طلبات التفعيل.';
+    return;
+  }
+  host.innerHTML = '<div class="store-customer-requests-empty">جارٍ تحميل طلبات التفعيل…</div>';
+  try {
+    storeCustomerRequestsCache = await window.flexStoreAdmin.listStoreCustomerAccounts();
+    renderStoreCustomerRequests();
+  } catch (error) {
+    console.error('Customer activation requests failed', error);
+    host.innerHTML = '<div class="store-customer-requests-empty">تعذر تحميل الحسابات. تأكد من تأكيد بريد المدير ونشر قواعد حسابات المتجر.</div>';
+  }
+}
+async function setStoreCustomerActivation(uid, status) {
+  const account = storeCustomerRequestsCache.find(item => item.uid === uid);
+  if (!account) return toast('لم نعثر على طلب التفعيل.');
+  const action = status === 'active' ? 'تفعيل حساب' : 'رفض طلب تفعيل';
+  if (!window.confirm('هل راجعت أن رسالة واتساب وصلت من نفس رقم الحساب؟ هل تريد ' + action + ' ' + (account.phone || '') + '؟')) return;
+  try {
+    await window.flexStoreAdmin.setStoreCustomerActivation(uid, status);
+    toast(status === 'active' ? 'تم تفعيل الحساب. العميل يقدر يدخل الآن.' : 'تم رفض طلب التفعيل.');
+    await refreshStoreCustomerAccounts();
+  } catch (error) {
+    console.error('Could not update customer activation', error);
+    toast(error.message || 'تعذر تحديث حالة الحساب.');
+  }
+}
+
 async function openStoreOrders() {
   if (!currentUser || (currentUser.email || '').toLowerCase() !== ADMIN_EMAIL) return toast('طلبات المتجر متاحة لحساب المدير فقط.');
   navigate('storeOrders');
   await refreshStoreOrders(true);
+  await refreshStoreCustomerAccounts();
 }
 
 function setStoreOrdersConnection(state, message) {
@@ -1454,6 +1514,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 window.openStoreOrders = openStoreOrders;
+window.refreshStoreCustomerAccounts = refreshStoreCustomerAccounts;
+window.setStoreCustomerActivation = setStoreCustomerActivation;
 window.startStoreOrderMonitor = startStoreOrderMonitor;
 window.refreshStoreOrders = refreshStoreOrders;
 window.refreshStoreAdminVerification = refreshStoreAdminVerification;
