@@ -614,7 +614,7 @@ async function ensureStoreCustomerProfile(user, requestedProfile = null) {
     const ref = storeFs.doc(storeDb, 'storeCustomerAccounts', user.uid);
     const snap = await storeFs.getDoc(ref);
     if (snap.exists()) return { uid: user.uid, ...snap.data() };
-    const embeddedPhone = String(user.email || '').match(/^customer-(01[0125]\\d{8})@flexinet\\.invalid$/)?.[1] || '';
+    const embeddedPhone = String(user.email || '').match(/^customer-(01[0125]\d{8})@flexinet\.invalid$/)?.[1] || '';
     const phone = requestedProfile?.phone || embeddedPhone;
     const displayName = String(requestedProfile?.displayName || storePendingSignupProfile?.displayName || user.displayName || '').trim();
     if (!validEgyptianMobile(phone) || displayName.length < 2) throw new Error('بيانات حساب العميل غير مكتملة. تواصل مع الدعم.');
