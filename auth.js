@@ -156,14 +156,63 @@ async function initializeFirebaseAuth() {
     return;
   }
   try {
-    const [appSdk, authSdk, fsSdk, storageSdk] = await Promise.all([
+    const [appSdk, authSdk, fsSdk, storageSdk, functionsSdk, messagingSdk] = await Promise.all([
       import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
       import('https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'),
       import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js'),
-      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js')
+      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js'),
+      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-functions.js'),
+      import('https://www.gstatic.com/firebasejs/13.5.1/firebase-messaging.js')
     ]);
     const firebaseApp = appSdk.initializeApp(config);
     const storage = storageSdk.getStorage(firebaseApp);
+    const cloudFunctions = functionsSdk.getFunctions(firebaseApp, 'us-central1');
+    let pushMessaging = null;
+    let pushForegroundListenerAttached = false;
+
+    async function registerAdminPush(promptPermission) {
+      if (!auth.currentUser?.email || auth.currentUser.email.toLowerCase() !== ADMIN_EMAIL || !auth.currentUser.emailVerified) {
+        throw new Error('إشعارات الطلبات متاحة لبريد المدير بعد تأكيده فقط.');
+      }
+      if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+        throw new Error('المتصفح الحالي لا يدعم إشعارات الويب. جرّب Chrome على Android أو Safari على iPhone بعد إضافة FlexDesk للشاشة الرئيسية.');
+      }
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const isStandalone = Boolean(navigator.standalone) || window.matchMedia('(display-mode: standalone)').matches;
+      if (isIOS && !isStandalone) {
+        throw new Error('على iPhone: افتح FlexDesk في Safari، واضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية»، وافتحه من الأيقونة قبل تفعيل الإشعارات.');
+      }
+      const vapidKey = String(window.FIREBASE_VAPID_KEY || '').trim();
+      if (!vapidKey || vapidKey.includes('PASTE_VAPID')) {
+        throw new Error('ناقص مفتاح إشعارات VAPID العام في firebase-config.js.');
+      }
+      if (!(await messagingSdk.isSupported())) {
+        throw new Error('خدمة Push غير مدعومة في هذا المتصفح أو هذا الوضع. حدّث المتصفح وجرب تثبيت التطبيق على الشاشة الرئيسية.');
+      }
+      if (promptPermission && Notification.permission !== 'granted') {
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') throw new Error('لم تسمح بالإشعارات. فعّلها من إعدادات الموقع في المتصفح ثم حاول مرة أخرى.');
+      }
+      if (Notification.permission !== 'granted') return false;
+      const registration = await navigator.serviceWorker.register('./sw.js?v=28');
+      await navigator.serviceWorker.ready;
+      if (!pushMessaging) pushMessaging = messagingSdk.getMessaging(firebaseApp);
+      const token = await messagingSdk.getToken(pushMessaging, { vapidKey, serviceWorkerRegistration: registration });
+      if (!token) throw new Error('لم يستطع المتصفح إنشاء رمز إشعارات لهذا الجهاز.');
+      const saveToken = functionsSdk.httpsCallable(cloudFunctions, 'registerAdminPushToken');
+      await saveToken({ token });
+      if (!pushForegroundListenerAttached) {
+        messagingSdk.onMessage(pushMessaging, payload => {
+          const data = payload?.data || {};
+          const ordersPage = document.getElementById('page-storeOrders');
+          if (ordersPage?.classList.contains('hidden') && typeof window.toast === 'function') {
+            window.toast(data.body || 'وصلك طلب جديد من Flexi Net Store.');
+          }
+        });
+        pushForegroundListenerAttached = true;
+      }
+      return true;
+    }
     auth = authSdk.getAuth(firebaseApp);
     sdk = authSdk;
     // Keep the user's Firebase session across refreshes and browser restarts.
@@ -271,7 +320,7 @@ async function initializeFirebaseAuth() {
         const ordersQuery = fsSdk.query(
           fsSdk.collection(firestore, 'storeOrders'),
           fsSdk.orderBy('createdAt', 'desc'),
-          fsSdk.limit(100)
+          fsSdk.limit(200)
         );
         return fsSdk.onSnapshot(ordersQuery, snapshot => {
           onData(snapshot.docs.map(item => ({ id: item.id, ...item.data() })));
@@ -435,6 +484,15 @@ async function initializeFirebaseAuth() {
             updatedAt: fsSdk.serverTimestamp()
           });
         });
+      },
+      async enablePushNotifications() {
+        this.assertAdmin();
+        return await registerAdminPush(true);
+      },
+      async syncPushToken() {
+        this.assertAdmin();
+        if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+        return await registerAdminPush(false);
       }
     };
 

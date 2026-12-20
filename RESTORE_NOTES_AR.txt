@@ -19,3 +19,12 @@ FlexDesk — استعادة الملفات | 19 ديسمبر 2026
 حالة الاختبار
 - يتم فحص صياغة app.js وauth.js وstore.js بواسطة node --check.
 - لم يتم النشر على GitHub Pages أو Firebase، ولم يتم اختبار قاعدة Firebase الحية.
+
+إضافة v27 بتاريخ 20 ديسمبر 2026: تحسين لوحة طلبات Flexi Net Store في FlexDesk مع البحث والفلاتر وملخص المبالغ وإعادة الاتصال عند فشل listener. لم يتم تعديل firebase-config.js أو firestore.rules أو storage.rules.
+
+تحديث 20 ديسمبر 2026 — لوحة إدارة الطلبات v28:
+- تحسين صفحة طلبات Flexi Net Store داخل FlexDesk: البحث، الفلاتر، إحصائيات الطلبات والمبالغ، إعادة الاتصال، وإظهار أخطاء Firebase.
+- مراقبة الطلبات تبدأ تلقائيًا لحساب المدير المؤكد.
+- دمج إشعارات متصفح/Service Worker وإعداد FCM مع Cloud Functions لإشعار Push في الخلفية بعد النشر.
+- تم الحفاظ على firebase-config.js العام للمشروع وإضافة مفتاح Web Push العام الذي قدمه المستخدم.
+- لم يتم تعديل firestore.rules أو storage.rules، ولم يتم نشر Cloud Functions إلى مشروع Firebase.
