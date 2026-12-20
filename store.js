@@ -563,8 +563,8 @@ function customerLoginEmail(phone) {
 }
 function customerWhatsAppActivationUrl(profile) {
   const phone = String(profile.phone || '');
-  const message = 'مرحبًا، أريد تفعيل حساب Flexi Net Store.\\nالاسم: ' +
-    (profile.displayName || '') + '\\nرقم الحساب: ' + phone +
+  const message = 'مرحبًا، أريد تفعيل حساب Flexi Net Store.\nالاسم: ' +
+    (profile.displayName || '') + '\nرقم الحساب: ' + phone +
     '\\nيرجى مراجعة الرقم وتفعيل الحساب.';
   return 'https://wa.me/201559522024?text=' + encodeURIComponent(message);
 }
