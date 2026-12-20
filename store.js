@@ -682,6 +682,7 @@ async function storeCustomerSignup(event) {
   try {
     storePendingSignupProfile = { phone, displayName: name };
     const credential = await storeAuthSdk.createUserWithEmailAndPassword(storeAuth, customerLoginEmail(phone), password);
+    await storeAuthSdk.updateProfile(credential.user, { displayName: name });
     const profile = await ensureStoreCustomerProfile(credential.user, { phone, displayName: name });
     storePendingSignupProfile = null;
     handleStoreProfileUpdate(profile);
