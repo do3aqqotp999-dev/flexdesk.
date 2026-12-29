@@ -97,6 +97,10 @@
   <div class="welcome welcome-hero"><div class="welcome-copy"><div class="eyebrow"><svg class="inline-sparkle"><use href="#i-sparkles"/></svg> مساحة عملك</div><h1>كل خطوطك..<br><span>في مكان واحد</span></h1><p>تابع العائلات والباقات والفواتير والمكسب بسهولة.</p><div class="welcome-pills"><span><svg><use href="#i-users"/></svg> عائلاتك</span><span><svg><use href="#i-chart"/></svg> مكسبك</span></div></div><img class="welcome-mascot" src="./mascot.png" alt="شخصية FlexDesk" loading="eager"></div>
  </div></header>
  <main class="shell">
+  <section class="month-workspace" aria-label="اختيار شهر العمل">
+   <div class="month-workspace-copy"><small>الشهر المفتوح حاليًا</small><strong id="activePeriodLabel">—</strong><p>كل شهر له عائلات وخطوط مستقلة، والشهور القديمة محفوظة.</p></div>
+   <div class="month-workspace-actions"><label for="periodPicker">اختار الشهر</label><input id="periodPicker" type="month"><button class="btn btn-primary" type="button" onclick="openSelectedPeriod()">فتح الشهر</button></div>
+  </section>
   <section class="page" id="page-home">
    <div class="section-head"><div><h2>نظرة عامة</h2><p>ملخص حساباتك الحالية</p></div><span class="period">حتى الآن</span></div>
    <div class="stats">
