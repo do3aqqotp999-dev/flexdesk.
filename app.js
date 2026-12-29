@@ -64,7 +64,7 @@ function normalizeData(raw) {
   if (raw && raw.periods && typeof raw.periods === 'object' && !Array.isArray(raw.periods)) {
     const periods = {};
     Object.entries(raw.periods).forEach(([key, period]) => {
-      if (/^\\d{4}-(0[1-9]|1[0-2])$/.test(key)) {
+      if (/^\d{4}-(0[1-9]|1[0-2])$/.test(key)) {
         const families = Array.isArray(period) ? period : period?.families;
         periods[key] = { families: normalizeFamilyList(families) };
       }
@@ -89,7 +89,7 @@ function normalizeData(raw) {
   return { periods: { [thisMonth]: { families } }, activePeriod: thisMonth, families };
 }
 function periodLabel(key) {
-  if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(String(key || ''))) return String(key || '');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(key || ''))) return String(key || '');
   const [year, month] = key.split('-').map(Number);
   return new Date(year, month - 1, 1).toLocaleDateString('ar-EG', { month:'long', year:'numeric' });
 }
@@ -102,7 +102,7 @@ function renderPeriodControls() {
 async function openSelectedPeriod() {
   const picker = document.getElementById('periodPicker');
   const key = picker?.value || '';
-  if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(key)) return toast('اختار شهر صحيح الأول.');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(key)) return toast('اختار شهر صحيح الأول.');
   if (key === data.activePeriod) return toast('أنت بالفعل داخل الشهر ده.');
   const isNew = !data.periods?.[key];
   if (isNew && !window.confirm(`شهر ${periodLabel(key)} لسه مش متسجل. هننشئه ببيانات فاضية، والشهور القديمة هتفضل محفوظة. نكمل؟`)) {
