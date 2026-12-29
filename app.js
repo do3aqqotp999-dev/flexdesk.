@@ -522,14 +522,15 @@ function renderFamilies(filter = activeFamilyFilter) {
       </article>`;
     }).join('') : `<div class="family-inline-empty">مفيش أرقام عملاء في العيلة دي لسه.</div>`;
     return `<article class="family-card family-card-${colors[index % colors.length]}">
-      <button class="family-card-open" type="button" onclick="openFamilyDetails('${f.id}')" aria-label="عرض تفاصيل الرقم ${escapeHtml(f.personalNumber)}">
+      <div class="family-card-open">
        <div class="family-card-banner">
         <div class="family-card-mark"><svg><use href="#i-phone"/></svg></div>
         <div class="family-card-identity"><span class="family-card-label">رقم العيلة الأساسي</span><strong class="family-number-title" dir="ltr">${escapeHtml(f.personalNumber || 'رقم غير محدد')}</strong></div>
+        <button class="family-expand-toggle" type="button" aria-label="إظهار خطوط العيلة" aria-expanded="false" onclick="const card=this.closest('.family-card');const expanded=card.classList.toggle('is-expanded');this.setAttribute('aria-expanded',String(expanded));this.setAttribute('aria-label',expanded?'إخفاء خطوط العيلة':'إظهار خطوط العيلة')"><svg><use href="#i-arrow-left"/></svg></button>
         <span class="family-cycle-badge ${f.personalCycleDay === '16' ? 'day-16' : f.personalCycleDay === '1' ? 'day-1' : 'cycle-unset'}">${f.personalCycleDay ? `باقة يوم ${escapeHtml(f.personalCycleDay)}` : 'حدد دورة الباقة'}</span>
        </div>
-       <div class="family-card-progress"><div class="family-count">${f.members.length} من 6 خطوط</div><div class="family-progress-track"><span style="width:${Math.min(100, (f.members.length / 6) * 100)}%"></span></div><span class="family-open-hint">التفاصيل <svg><use href="#i-arrow-left"/></svg></span></div>
-      </button>
+       <div class="family-card-progress"><div class="family-count">${f.members.length} من 6 خطوط</div><div class="family-progress-track"><span style="width:${Math.min(100, (f.members.length / 6) * 100)}%"></span></div><button class="family-open-hint" type="button" onclick="openFamilyDetails('${f.id}')">التفاصيل <svg><use href="#i-arrow-left"/></svg></button></div>
+      </div>
       <div class="family-inline-members">${inlineMembers}</div>
       <div class="family-footer"><div class="family-summary"><span>صافي المكسب<strong>${money(total)}</strong></span><span>فواتير مستحقة<strong>${unpaid}</strong></span><span>الخصومات<strong>${money(discount)}</strong></span></div><button class="family-add-line" type="button" onclick="addMemberToFamily('${f.id}')" ${f.members.length >= 6 ? 'disabled title="العيلة وصلت للحد الأقصى"' : ''}><svg><use href="#i-plus"/></svg> إضافة خط جديد</button></div>
     </article>`;
