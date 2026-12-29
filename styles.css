@@ -379,3 +379,14 @@ body{background-color:#09091d}
 .transfer-invoice-line,.transfer-profit-line{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid #edf0f5}.transfer-invoice-line strong,.transfer-profit-line strong{color:var(--ink);font-size:12px}.transfer-profit-line strong{color:var(--green)}.transfer-rows-title{font-size:11px;font-weight:900;margin:10px 0 5px}.transfer-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #f0f2f6}.transfer-row>div{display:grid;gap:4px;min-width:0}.transfer-row>div strong{font-size:11px}.transfer-row>div small{font-size:9px;color:var(--muted)}.transfer-row>strong{font-size:11px}.transfer-method{font-size:9px;background:#f0f3fa;border-radius:20px;padding:5px 8px;white-space:nowrap}
 @media(max-width:760px){.nav-inner-eight{grid-template-columns:repeat(8,minmax(0,1fr));gap:0}.nav-inner-eight .nav-item{font-size:6.5px;padding:6px 0;gap:2px;white-space:nowrap}.nav-inner-eight .nav-item svg{width:16px;height:16px}}
 @media(max-width:520px){.transfers-summary-grid{gap:6px}.transfer-summary-card{padding:9px 7px;border-radius:12px}.transfer-summary-card small{font-size:8px}.transfer-summary-card strong{font-size:12px}.transfer-family-card{padding:11px}.transfer-family-stats{gap:5px}.transfer-family-stats>div{padding:7px 5px}.transfer-family-stats small{font-size:8px}.transfer-family-stats strong{font-size:10px}.transfer-row{gap:7px}.transfer-row>strong{font-size:10px}}
+
+
+/* Improve month selector readability on its light background */
+.month-workspace-actions select,
+.month-workspace-actions select option {
+  color: #21183d !important;
+  -webkit-text-fill-color: #21183d;
+}
+.month-workspace-actions select option {
+  background: #ffffff;
+}
