@@ -425,8 +425,6 @@ function render() {
   if (unpaidHost) unpaidHost.innerHTML = renderUnpaidInvoices();
   const unpaidNavCount = document.getElementById('unpaidNavCount');
   if (unpaidNavCount) { unpaidNavCount.textContent = unpaid; unpaidNavCount.classList.toggle('hidden', unpaid === 0); }
-  const unpaidPageCount = document.getElementById('unpaidPageCount');
-  if (unpaidPageCount) unpaidPageCount.textContent = unpaid;
   if (activeFamilyId && !document.getElementById('page-family-details').classList.contains('hidden')) renderFamilyDetails();
   renderTransfersLedger();
   document.getElementById('financeRows').innerHTML = members.length ? members.map(m => {
@@ -448,18 +446,16 @@ function renderTransfersLedger() {
     const instapay = transfers.filter(member => member.paymentMethod === 'instapay').reduce((sum, member) => sum + num(member.transferAmount), 0);
     const vodafone = transfers.filter(member => member.paymentMethod === 'vodafone').reduce((sum, member) => sum + num(member.transferAmount), 0);
     const collected = instapay + vodafone;
-    const difference = collected - FAMILY_INVOICE_AMOUNT;
     instapayTotal += instapay; vodafoneTotal += vodafone; collectedTotal += collected;
     const rows = members.map(member => {
       const amount = num(member.transferAmount);
       const method = member.paymentMethod === 'instapay' ? 'إنستا باي' : member.paymentMethod === 'vodafone' ? 'فودافون كاش' : 'غير محدد';
       return `<div class="transfer-row"><div><strong dir="ltr">${escapeHtml(member.number || '—')}</strong><small>${escapeHtml(member.customerName || 'عميل بدون اسم')}</small></div><span class="transfer-method">${method}</span><strong>${amount ? money(amount) : 'لم يسجل تحويل'}</strong></div>`;
     }).join('');
-    return `<article class="transfer-family-card"><div class="transfer-family-head"><div><small>رقم العيلة الأساسي</small><strong dir="ltr">${escapeHtml(family.personalNumber || family.name || '—')}</strong></div><span>${members.length} / 6 أرقام</span></div><div class="transfer-family-stats"><div><small>إنستا باي</small><strong>${money(instapay)}</strong></div><div><small>فودافون كاش</small><strong>${money(vodafone)}</strong></div><div><small>إجمالي التحويلات</small><strong>${money(collected)}</strong></div></div><div class="transfer-invoice-line"><span>فاتورة العيلة (مرة واحدة)</span><strong>${money(FAMILY_INVOICE_AMOUNT)}</strong></div><div class="transfer-profit-line"><span>${difference >= 0 ? 'صافي بعد الفاتورة' : 'المتبقي لتغطية الفاتورة'}</span><strong>${money(Math.abs(difference))}${difference < 0 ? ' متبقي' : ' مكسب'}</strong></div><div class="transfer-rows-title">تحويلات العملاء</div>${rows || '<p class="muted">لا توجد أرقام مسجلة في العيلة.</p>'}</article>`;
+    return `<article class="transfer-family-card"><div class="transfer-family-head"><div><small>رقم العيلة الأساسي</small><strong dir="ltr">${escapeHtml(family.personalNumber || family.name || '—')}</strong></div><span>${members.length} أرقام</span></div><div class="transfer-rows-title">تحويلات العملاء</div>${rows || '<p class="muted">لا توجد أرقام مسجلة في العيلة.</p>'}</article>`;
   }).join('');
   document.getElementById('transfersInstapayTotal').textContent = money(instapayTotal);
   document.getElementById('transfersVodafoneTotal').textContent = money(vodafoneTotal);
-  document.getElementById('transfersCollectedTotal').textContent = money(collectedTotal);
   host.innerHTML = cards || '<div class="lines-empty">لا توجد عائلات مسجلة حتى الآن.</div>';
 }
 
@@ -783,9 +779,6 @@ function renderFamilyDetails() {
   if (!host || !activeFamilyId) return;
   const family = data.families.find(item => item.id === activeFamilyId);
   if (!family) { activeFamilyId = null; navigate('families'); return; }
-  const totalProfit = family.members.reduce((sum, member) => sum + (profit(member) ?? 0), 0);
-  const unpaidCount = family.members.filter(member => !member.invoicePaid).length;
-  const discountTotal = family.members.reduce((sum, member) => sum + discountValue(member), 0);
   const membersHtml = family.members.length ? family.members.map((member, index) => {
     const sale = salePrice(member);
     const gain = profit(member);
@@ -818,14 +811,8 @@ function renderFamilyDetails() {
     <div class="detail-hero-content"><span class="detail-kicker"><svg><use href="#i-sparkles"/></svg> رقم العيلة الأساسي</span><h1 dir="ltr">${escapeHtml(family.personalNumber)}</h1><span class="detail-cycle ${family.personalCycleDay === '16' ? 'day-16' : 'day-1'}"><svg><use href="#i-calendar"/></svg> باقة يوم ${escapeHtml(family.personalCycleDay || '—')}</span></div>
     <div class="detail-hero-icon"><svg><use href="#i-phone"/></svg></div>
    </section>
-   <div class="detail-stats-grid">
-    <div class="detail-stat stat-lines"><span class="detail-stat-icon"><svg><use href="#i-users"/></svg></span><strong>${family.members.length}<small>/6</small></strong><span>خطوط العملاء</span></div>
-    <div class="detail-stat stat-profit"><span class="detail-stat-icon"><svg><use href="#i-chart"/></svg></span><strong>${money(totalProfit)}</strong><span>إجمالي المكسب</span></div>
-    <div class="detail-stat stat-unpaid"><span class="detail-stat-icon"><svg><use href="#i-file"/></svg></span><strong>${unpaidCount}</strong><span>فواتير مستحقة</span></div>
-   </div>
    <div class="detail-section-heading"><div><span>YOUR LINES</span><h2>أرقام العملاء</h2></div><span class="detail-count-pill">${family.members.length} من 6</span></div>
    <div class="detail-members-list">${membersHtml}</div>
-   <div class="detail-total-strip"><span><svg><use href="#i-discount"/></svg> إجمالي الخصومات</span><strong>${money(discountTotal)}</strong></div>
    <button class="delete-family-button" type="button" onclick="requestDeleteFamily('${family.id}')"><svg><use href="#i-trash"/></svg><span>حذف العيلة بالكامل</span><small>يشمل حذف جميع أرقام العملاء التابعة لها</small></button>
   `;
 }
