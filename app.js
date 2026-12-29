@@ -47,7 +47,9 @@ function normalizeMember(member) {
     id: member.id || uid(), customerName: String(member.customerName || ''), number: String(member.number || ''), gigs: String(member.gigs ?? ''),
     saleOverride: member.saleOverride ?? (Object.prototype.hasOwnProperty.call(SALE_PRICES, num(member.gigs)) ? '' : (member.sale ?? '')),
     discountEnabled: Boolean(member.discountEnabled), discount: String(member.discount ?? '0'),
-    invoicePaid: Boolean(member.invoicePaid), cycleDay: String(member.cycleDay || '1')
+    invoicePaid: Boolean(member.invoicePaid), cycleDay: String(member.cycleDay || '1'),
+    paymentMethod: ['instapay','vodafone'].includes(String(member.paymentMethod || '')) ? String(member.paymentMethod) : '',
+    transferAmount: String(member.transferAmount ?? '')
   };
 }
 function currentMonthKey(date = new Date()) {
@@ -425,6 +427,7 @@ function render() {
   const unpaidPageCount = document.getElementById('unpaidPageCount');
   if (unpaidPageCount) unpaidPageCount.textContent = unpaid;
   if (activeFamilyId && !document.getElementById('page-family-details').classList.contains('hidden')) renderFamilyDetails();
+  renderTransfersLedger();
   document.getElementById('financeRows').innerHTML = members.length ? members.map(m => {
     const sale = salePrice(m), profitValue = profit(m);
     return `<tr><td>${escapeHtml(m.customerName || '—')}</td><td dir="ltr">${escapeHtml(m.number)}</td><td>${escapeHtml(m.gigs)} GB</td><td>${money(wholesale(m.gigs))}</td><td>${sale == null ? 'غير محدد' : money(sale)}</td><td>${money(discountValue(m))}</td><td style="color:${profitValue == null ? 'var(--orange)' : profitValue >= 0 ? 'var(--green)' : 'var(--red)'}">${profitValue == null ? 'أدخل سعر البيع' : money(profitValue)}</td></tr>`;
@@ -433,6 +436,32 @@ function render() {
     document.getElementById('financeRows').insertAdjacentHTML('beforeend', `<tr><td colspan="7" class="muted">تنبيه: ${unknownPriceCount} رقم بسعة غير موجودة في جدول البيع ويحتاج سعر بيع يدوي.</td></tr>`);
   }
 }
+const FAMILY_INVOICE_AMOUNT = 1700;
+function renderTransfersLedger() {
+  const host = document.getElementById('transfersFamiliesList');
+  if (!host) return;
+  let instapayTotal = 0, vodafoneTotal = 0, collectedTotal = 0;
+  const cards = data.families.map(family => {
+    const members = family.members || [];
+    const transfers = members.filter(member => num(member.transferAmount) > 0);
+    const instapay = transfers.filter(member => member.paymentMethod === 'instapay').reduce((sum, member) => sum + num(member.transferAmount), 0);
+    const vodafone = transfers.filter(member => member.paymentMethod === 'vodafone').reduce((sum, member) => sum + num(member.transferAmount), 0);
+    const collected = instapay + vodafone;
+    const difference = collected - FAMILY_INVOICE_AMOUNT;
+    instapayTotal += instapay; vodafoneTotal += vodafone; collectedTotal += collected;
+    const rows = members.map(member => {
+      const amount = num(member.transferAmount);
+      const method = member.paymentMethod === 'instapay' ? 'إنستا باي' : member.paymentMethod === 'vodafone' ? 'فودافون كاش' : 'غير محدد';
+      return `<div class="transfer-row"><div><strong dir="ltr">${escapeHtml(member.number || '—')}</strong><small>${escapeHtml(member.customerName || 'عميل بدون اسم')}</small></div><span class="transfer-method">${method}</span><strong>${amount ? money(amount) : 'لم يسجل تحويل'}</strong></div>`;
+    }).join('');
+    return `<article class="transfer-family-card"><div class="transfer-family-head"><div><small>رقم العيلة الأساسي</small><strong dir="ltr">${escapeHtml(family.personalNumber || family.name || '—')}</strong></div><span>${members.length} / 6 أرقام</span></div><div class="transfer-family-stats"><div><small>إنستا باي</small><strong>${money(instapay)}</strong></div><div><small>فودافون كاش</small><strong>${money(vodafone)}</strong></div><div><small>إجمالي التحويلات</small><strong>${money(collected)}</strong></div></div><div class="transfer-invoice-line"><span>فاتورة العيلة (مرة واحدة)</span><strong>${money(FAMILY_INVOICE_AMOUNT)}</strong></div><div class="transfer-profit-line"><span>${difference >= 0 ? 'صافي بعد الفاتورة' : 'المتبقي لتغطية الفاتورة'}</span><strong>${money(Math.abs(difference))}${difference < 0 ? ' متبقي' : ' مكسب'}</strong></div><div class="transfer-rows-title">تحويلات العملاء</div>${rows || '<p class="muted">لا توجد أرقام مسجلة في العيلة.</p>'}</article>`;
+  }).join('');
+  document.getElementById('transfersInstapayTotal').textContent = money(instapayTotal);
+  document.getElementById('transfersVodafoneTotal').textContent = money(vodafoneTotal);
+  document.getElementById('transfersCollectedTotal').textContent = money(collectedTotal);
+  host.innerHTML = cards || '<div class="lines-empty">لا توجد عائلات مسجلة حتى الآن.</div>';
+}
+
 function normalizeLookupPhone(value) {
   const arabicDigits = String(value ?? '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))).replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
   return arabicDigits.replace(/\D/g, '');
@@ -865,6 +894,8 @@ function resetMemberEditFields(family = null) {
   document.getElementById('editMemberDiscountEnabled').value = 'no';
   document.getElementById('editMemberDiscount').value = '0';
   document.getElementById('editMemberInvoice').value = 'no';
+  document.getElementById('editMemberPaymentMethod').value = '';
+  document.getElementById('editMemberTransferAmount').value = '';
   document.getElementById('editMemberSale').value = '';
   toggleMemberEditDiscount();
   updateMemberEditPreview();
@@ -916,6 +947,8 @@ function editMember(familyId, memberId) {
   document.getElementById('editMemberDiscountEnabled').value = member.discountEnabled ? 'yes' : 'no';
   document.getElementById('editMemberDiscount').value = member.discount || '0';
   document.getElementById('editMemberInvoice').value = member.invoicePaid ? 'yes' : 'no';
+  document.getElementById('editMemberPaymentMethod').value = member.paymentMethod || '';
+  document.getElementById('editMemberTransferAmount').value = member.transferAmount || '';
   document.getElementById('editMemberSale').value = member.saleOverride || '';
   toggleMemberEditDiscount();
   updateMemberEditPreview();
@@ -966,7 +999,9 @@ async function saveMemberEdit(event) {
     number, gigs, saleOverride: known ? '' : saleInput,
     discountEnabled, discount: discountEnabled ? (document.getElementById('editMemberDiscount').value || '0') : '0',
     invoicePaid: document.getElementById('editMemberInvoice').value === 'yes',
-    cycleDay: document.getElementById('editMemberCycle').value || '1'
+    cycleDay: document.getElementById('editMemberCycle').value || '1',
+    paymentMethod: document.getElementById('editMemberPaymentMethod').value || '',
+    transferAmount: document.getElementById('editMemberTransferAmount').value.trim()
   };
   if (member) Object.assign(member, updatedMember);
   else family.members.push(updatedMember);
@@ -997,6 +1032,8 @@ function memberEntryMarkup(index, member={}) {
   const discountEnabled = Boolean(member.discountEnabled);
   const invoicePaid = Boolean(member.invoicePaid);
   const cycleDay = String(member.cycleDay || '1');
+  const paymentMethod = String(member.paymentMethod || '');
+  const transferAmount = escapeHtml(member.transferAmount ?? '');
   return `<div class="member-entry" data-member-entry data-member-id="${escapeHtml(member.id || '')}">
     <div class="member-entry-head"><strong>رقم العميل ${index + 1}</strong>${index > 0 ? `<button class="remove-member" type="button" onclick="removeMemberRow(this)">حذف الرقم</button>` : ''}</div>
     <div class="member-fields">
@@ -1006,6 +1043,8 @@ function memberEntryMarkup(index, member={}) {
       <div class="field"><label>هل يوجد خصم؟</label><select data-field="discountEnabled" onchange="toggleDiscountField(this);updateFamilyPreviews()"><option value="no" ${discountEnabled?'':'selected'}>مفيش خصم</option><option value="yes" ${discountEnabled?'selected':''}>فيه خصم</option></select></div>
       <div class="field ${discountEnabled?'':'hidden'}" data-discount-field><label>قيمة الخصم بالجنيه</label><input data-field="discount" type="number" min="0" step="0.01" inputmode="decimal" value="${discount}" oninput="updateFamilyPreviews()"></div>
       <div class="field"><label>حالة الفاتورة</label><select data-field="invoicePaid"><option value="no" ${invoicePaid?'':'selected'}>لسه مدفعتش</option><option value="yes" ${invoicePaid?'selected':''}>مدفوعة</option></select></div>
+      <div class="field"><label>طريقة التحويل</label><select data-field="paymentMethod"><option value="" ${paymentMethod?'':'selected'}>لم يحدد</option><option value="instapay" ${paymentMethod==='instapay'?'selected':''}>إنستا باي</option><option value="vodafone" ${paymentMethod==='vodafone'?'selected':''}>فودافون كاش</option></select></div>
+      <div class="field"><label>المبلغ المحوّل بالجنيه</label><input data-field="transferAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="مثال: 300" value="${transferAmount}"></div>
       <div class="field"><label>دورة الباقة</label><select data-field="cycleDay"><option value="1" ${cycleDay==='1'?'selected':''}>يوم 1</option><option value="16" ${cycleDay==='16'?'selected':''}>يوم 16</option></select></div>
       <div class="field wide ${Object.prototype.hasOwnProperty.call(SALE_PRICES, num(member.gigs))?'hidden':''}" data-manual-sale-field><label>سعر البيع (للباقات غير الموجودة بالجدول فقط)</label><input data-field="saleOverride" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر البيع" value="${saleOverride}" oninput="updateFamilyPreviews()"></div>
     </div>
@@ -1107,7 +1146,8 @@ function saveFamilyWizard(event) {
       members.push({
         id: row.dataset.memberId || uid(), customerName, number, gigs, saleOverride: Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) ? '' : saleOverride,
         discountEnabled, discount: discountEnabled ? (get('discount') || '0') : '0',
-        invoicePaid: get('invoicePaid') === 'yes', cycleDay: get('cycleDay') || '1'
+        invoicePaid: get('invoicePaid') === 'yes', cycleDay: get('cycleDay') || '1',
+        paymentMethod: get('paymentMethod') || '', transferAmount: get('transferAmount').trim()
       });
     }
     Object.assign(family, { name: personalNumber, personalNumber, personalCycleDay, members });
