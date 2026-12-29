@@ -938,11 +938,17 @@ function openFamilyWizard(familyId=null) {
   if (familyId && !family) return;
   document.getElementById('familyModalTitle').textContent = family ? 'تعديل العيلة' : 'إضافة عيلة جديدة';
   document.getElementById('personalNumber').value = family?.personalNumber || '';
-  document.getElementById('personalCycleDay').value = family?.personalCycleDay || ''; 
-  const rows = family?.members?.length ? family.members : [{}];
-  document.getElementById('familyMembersEditor').innerHTML = rows.map((m,index) => memberEntryMarkup(index,m)).join('');
-  updateFamilyPreviews();
-  refreshMemberCount();
+  document.getElementById('personalCycleDay').value = family?.personalCycleDay || '';
+  const membersHeading = document.querySelector('.members-heading');
+  const membersEditor = document.getElementById('familyMembersEditor');
+  const addMemberButton = document.getElementById('addMemberRowButton');
+  [membersHeading, membersEditor, addMemberButton].forEach(element => element?.classList.toggle('hidden', !family));
+  const rows = family?.members?.length ? family.members : (family ? [{}] : []);
+  membersEditor.innerHTML = rows.map((m,index) => memberEntryMarkup(index,m)).join('');
+  if (family) {
+    updateFamilyPreviews();
+    refreshMemberCount();
+  }
   document.getElementById('familyBackdrop').classList.add('show');
 }
 function editFamily(familyId) { openFamilyWizard(familyId); }
@@ -996,39 +1002,45 @@ function saveFamilyWizard(event) {
   event.preventDefault();
   const personalNumber = document.getElementById('personalNumber').value.trim();
   const personalCycleDay = document.getElementById('personalCycleDay').value;
-  if (!personalNumber) return toast('اكتب رقم العيلة الأساسي');
-  if (!personalCycleDay) return toast('اختار دورة باقة رقم العيلة الأساسي: يوم 1 أو يوم 16');
-  const rows = [...document.querySelectorAll('[data-member-entry]')];
-  if (!rows.length || rows.length > 6) return toast('العيلة لازم تضم من رقم إلى 6 أرقام');
-  const members = [];
-  for (const row of rows) {
-    const get = key => row.querySelector(`[data-field="${key}"]`)?.value ?? '';
-    const number = get('number').trim();
-    const gigs = get('gigs').trim();
-    const customerName = get('customerName').trim();
-    if (!number && !gigs && !customerName) continue;
-    if (!number || !gigs || num(gigs) <= 0) return toast('أكمل رقم العميل وعدد الجيجا لكل رقم');
-    if (num(gigs) > MAX_GIGS_PER_MEMBER) return toast(`الحد الأقصى لكل رقم عميل ${MAX_GIGS_PER_MEMBER} جيجا`);
-    const discountEnabled = get('discountEnabled') === 'yes';
-    const saleOverride = get('saleOverride').trim();
-    if (!Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) && saleOverride === '') return toast(`أدخل سعر البيع اليدوي لباقة ${gigs} جيجا`);
-    members.push({
-      id: row.dataset.memberId || uid(), customerName, number, gigs, saleOverride: Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) ? '' : saleOverride,
-      discountEnabled, discount: discountEnabled ? (get('discount') || '0') : '0',
-      invoicePaid: get('invoicePaid') === 'yes', cycleDay: get('cycleDay') || '1'
-    });
-  }
-  if (!members.length) return toast('أضف رقم عميل واحد على الأقل');
+  if (!personalNumber) return toast('اكتب رقم خطك الأساسي');
+  if (!personalCycleDay) return toast('اختار يوم تجديد خطك الأساسي: يوم 1 أو يوم 16');
+
   const family = editingFamilyId ? data.families.find(f => f.id === editingFamilyId) : null;
-  if (family) Object.assign(family,{name:personalNumber,personalNumber,personalCycleDay,members});
-  else data.families.push({id:uid(),name:personalNumber,personalNumber,personalCycleDay,members});
-  const wasEditing = Boolean(editingFamilyId);
-  const savedFamilyId = editingFamilyId || data.families[data.families.length - 1]?.id;
+  if (editingFamilyId && !family) return toast('العيلة المطلوبة غير موجودة.');
+
+  if (family) {
+    const rows = [...document.querySelectorAll('[data-member-entry]')];
+    if (!rows.length || rows.length > 6) return toast('العيلة يمكن أن تضم حتى 6 أرقام عملاء');
+    const members = [];
+    for (const row of rows) {
+      const get = key => row.querySelector(`[data-field="${key}"]`)?.value ?? '';
+      const number = get('number').trim();
+      const gigs = get('gigs').trim();
+      const customerName = get('customerName').trim();
+      if (!number && !gigs && !customerName) continue;
+      if (!number || !gigs || num(gigs) <= 0) return toast('أكمل رقم العميل وعدد الجيجا لكل رقم');
+      if (num(gigs) > MAX_GIGS_PER_MEMBER) return toast(`الحد الأقصى لكل رقم عميل ${MAX_GIGS_PER_MEMBER} جيجا`);
+      const discountEnabled = get('discountEnabled') === 'yes';
+      const saleOverride = get('saleOverride').trim();
+      if (!Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) && saleOverride === '') return toast(`أدخل سعر البيع اليدوي لباقة ${gigs} جيجا`);
+      members.push({
+        id: row.dataset.memberId || uid(), customerName, number, gigs, saleOverride: Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) ? '' : saleOverride,
+        discountEnabled, discount: discountEnabled ? (get('discount') || '0') : '0',
+        invoicePaid: get('invoicePaid') === 'yes', cycleDay: get('cycleDay') || '1'
+      });
+    }
+    Object.assign(family, { name: personalNumber, personalNumber, personalCycleDay, members });
+  } else {
+    data.families.push({ id: uid(), name: personalNumber, personalNumber, personalCycleDay, members: [] });
+  }
+
+  const wasEditing = Boolean(family);
+  const savedFamilyId = family?.id || data.families[data.families.length - 1]?.id;
   closeFamilyWizard();
   save();
   if (wasEditing && savedFamilyId) openFamilyDetails(savedFamilyId);
   else navigate('families');
-  toast(wasEditing ? 'تم تحديث الرقم الأساسي والأرقام' : 'تم إضافة الرقم الأساسي والأرقام بنجاح');
+  toast(wasEditing ? 'تم تحديث بيانات الخط الأساسي وأرقام العملاء' : 'تم إضافة الخط الأساسي بنجاح. يمكنك إضافة أرقام العملاء لاحقًا من تعديل العيلة.');
 }
 function toast(message) {
   const element = document.getElementById('toast');
