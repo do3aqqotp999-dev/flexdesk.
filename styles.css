@@ -310,3 +310,16 @@ body{background-color:#09091d}
   .store-customer-request-actions { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); }
   .store-customer-request-actions .btn { padding-inline: 5px; }
 }
+
+/* Monthly workspaces: each month is an independent customer and line register. */
+.month-workspace{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:18px 0 20px;padding:15px 17px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.month-workspace-copy{display:grid;gap:4px;min-width:0}
+.month-workspace-copy small{font-size:10px;font-weight:800;color:var(--muted)}
+.month-workspace-copy strong{font-size:17px;font-weight:950;color:var(--navy)}
+.month-workspace-copy p{margin:0;color:var(--muted);font-size:10px;line-height:1.6}
+.month-workspace-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.month-workspace-actions label{font-size:10px;font-weight:800;color:var(--muted)}
+.month-workspace-actions input[type=month]{min-height:40px;max-width:165px;padding:7px 9px;border:1px solid var(--line);border-radius:11px;background:#f8faff;color:var(--ink);font-size:12px}
+.month-workspace-actions .btn{min-height:40px;padding:8px 14px;font-size:11px}
+.member-cycle-inline{justify-self:start;display:inline-flex;align-items:center;width:max-content;max-width:100%;padding:3px 8px;border-radius:999px;background:rgba(33,196,145,.13);border:1px solid rgba(33,196,145,.22);color:#70e2bd!important;font-size:9px!important;font-weight:900;line-height:1.5}
+@media(max-width:620px){.month-workspace{align-items:stretch;flex-direction:column;gap:12px;padding:13px}.month-workspace-actions{display:grid;grid-template-columns:1fr auto}.month-workspace-actions label{grid-column:1/-1}.month-workspace-actions input[type=month]{width:100%;max-width:none;min-width:0}.month-workspace-actions .btn{white-space:nowrap;padding-inline:11px}}
