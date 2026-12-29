@@ -1594,7 +1594,7 @@ document.addEventListener('click', event => {
 });
 window.addEventListener('DOMContentLoaded', () => { setFamilyFilters(); setLineFilters(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=32').catch(error => console.warn('Service worker registration failed', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=33').catch(error => console.warn('Service worker registration failed', error)));
 }
 
 window.openStoreOrders = openStoreOrders;
