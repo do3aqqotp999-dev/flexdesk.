@@ -310,3 +310,87 @@ body{background-color:#09091d}
   .store-customer-request-actions { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); }
   .store-customer-request-actions .btn { padding-inline: 5px; }
 }
+
+
+/* v28 — Simple WE green interface */
+:root{
+  --navy:#f7f8f9;--navy2:#ffffff;--blue:#009b55;--blue2:#13ad68;
+  --cyan:#159b70;--green:#078b4b;--orange:#c98524;--red:#c94b4b;
+  --ink:#202a33;--muted:#707b84;--line:#e5e9ec;--bg:#f6f7f8;
+  --white:#fff;--shadow:0 3px 14px rgba(20,35,28,.055)
+}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-size:14px}
+.splash-screen{background:#fff;color:var(--ink);padding:28px 20px}
+.splash-orb{display:none}
+.splash-content{max-width:420px;text-align:center}
+.splash-content .app-logo{margin:0 auto 18px;background:#e8f6ee;box-shadow:none;color:#078b4b}
+.splash-kicker{color:#078b4b;letter-spacing:.4px}
+.splash-content h1{color:#202a33;font-size:clamp(28px,6vw,38px)}
+.splash-content h1 span{color:#078b4b}
+.splash-content p{color:#707b84}
+.splash-foot{color:#8b959c}
+.auth-screen{background:#f6f7f8}
+.auth-card{border:1px solid var(--line);box-shadow:var(--shadow);border-radius:18px}
+.auth-brand .app-logo,.brand .app-logo{background:#e8f6ee;box-shadow:none;color:#078b4b}
+.auth-brand .app-logo svg,.brand .app-logo svg,.splash-content .app-logo svg{stroke:currentColor}
+.btn-primary,.add-family-hero,.add-line-hero{background:#078b4b;border-color:#078b4b;box-shadow:none}
+.btn-primary:hover,.add-family-hero:hover,.add-line-hero:hover{background:#067b42}
+.btn-soft{background:#f1f4f2;border-color:#e3e9e5;color:#34423a}
+.topbar{background:#fff;border-bottom:1px solid var(--line);box-shadow:none}
+.topbar .shell{padding-top:10px;padding-bottom:10px}
+.brandtag,.welcome-copy p,.section-head p,.pagebar p{color:var(--muted)}
+.welcome-hero{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:none;color:var(--ink)}
+.welcome-copy h1,.welcome-copy h1 span{color:var(--ink)}
+.welcome-copy h1 span{color:#078b4b}
+.welcome-copy .eyebrow{color:#078b4b}
+.welcome-pills span{background:#f0f7f3;border:1px solid #e0eee5;color:#286345}
+.welcome-mascot{filter:none}
+.stat,.panel,.finance-card,.lines-summary-card,.family-card,.member-detail-card{
+  background:#fff;border:1px solid var(--line);box-shadow:none;border-radius:15px
+}
+.stat-icon,.setting-icon,.hero-icon{background:#edf7f1;color:#078b4b}
+.stat-value,.finance-card .stat-value{color:#202a33}
+.stat-label,.stat-sub,.muted{color:#707b84}
+.section-head h2,.pagebar h1,.panel-title h3,.lines-results-head strong{color:#202a33}
+.period,.status.cycle-status{background:#edf7f1;color:#087b46;border-color:#dceee3}
+.home-actions{gap:10px}
+.add-family-hero,.add-line-hero{border-radius:14px;box-shadow:none}
+.add-family-hero small,.add-line-hero small{opacity:.88}
+.search-field,.field input,.field select,.input-wrap,.store-order-search{
+  background:#fff;border:1px solid #dfe5e1;box-shadow:none;color:#202a33;border-radius:12px
+}
+.search-field input,.field input,.field select,.input-wrap input{color:#202a33}
+.search-field:focus-within,.field input:focus,.field select:focus{border-color:#078b4b;box-shadow:0 0 0 3px rgba(7,139,75,.09)}
+.filter{background:#f0f2f3;border:1px solid #e4e8e9;color:#59646b}
+.filter.active{background:#e8f6ee;border-color:#cce8d7;color:#087b46}
+.family-inline-member,.member-data-chip,.lines-summary-card,.setting-row{
+  background:#fff;border-color:var(--line);box-shadow:none
+}
+.family-inline-member-head strong,.member-detail-identity strong,.customer-name{color:#202a33}
+.family-inline-data small,.member-data-chip span,.family-inline-member small{color:#77828a}
+.member-profit-chip strong,.recent-family-profit strong{color:#078b4b}
+.member-action{background:#f1f4f2;color:#596b60;border:1px solid #e4e9e5}
+.member-action.edit{color:#078b4b}
+.member-action.delete{color:#bd4d4d}
+.bottom-nav{background:rgba(255,255,255,.97);border-top:1px solid var(--line);box-shadow:0 -3px 12px rgba(20,35,28,.04)}
+.nav-item{color:#7a858c}
+.nav-item.active{color:#078b4b}
+.nav-item.active svg{stroke:currentColor}
+.modal-backdrop,.confirm-backdrop{background:rgba(25,35,30,.38);backdrop-filter:blur(3px)}
+.modal,.confirm-card{background:#fff;color:#202a33;border:1px solid var(--line);box-shadow:0 18px 55px rgba(20,35,28,.18);border-radius:18px}
+.modal-head h3,.confirm-card h3{color:#202a33}
+.modal-subtitle,.field-help{color:#77828a}
+.field label,.input-label{color:#46534b}
+.price-preview{background:#f5f8f6;border:1px solid #e4ebe6;border-radius:14px}
+.price-chip strong{color:#202a33}
+.price-chip.profit strong{color:#078b4b}
+.toast{box-shadow:0 8px 25px rgba(0,0,0,.13)}
+@media(max-width:700px){
+  .welcome-hero{padding:16px;border-radius:15px}
+  .stats{gap:9px}
+  .stat{padding:12px}
+  .stat-value{font-size:22px}
+  .bottom-nav{padding-bottom:env(safe-area-inset-bottom)}
+  input,select,textarea{font-size:16px!important}
+}
