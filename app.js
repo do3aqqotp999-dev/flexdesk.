@@ -413,6 +413,7 @@ function render() {
   document.getElementById('fin-sales').textContent = money(netSales);
   document.getElementById('fin-wholesale').textContent = money(totalWholesale);
   document.getElementById('fin-discounts').textContent = money(discounts);
+  document.getElementById('fin-profit').textContent = money(totalProfit);
   const recentLinesHost = document.getElementById('recentLines');
   if (recentLinesHost) recentLinesHost.innerHTML = renderRecentLines();
   document.getElementById('familiesList').innerHTML = renderFamilies(activeFamilyFilter);
