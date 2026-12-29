@@ -361,8 +361,16 @@ body{background-color:#09091d}
 .family-card.is-expanded .family-expand-toggle svg{transform:rotate(-90deg)}
 .family-open-hint{border:0;background:transparent;padding:0;cursor:pointer}
 
-/* Family transfer ledger */
+/* Family transfer ledger — dark theme with accessible contrast */
 .nav-inner-eight{grid-template-columns:repeat(8,minmax(0,1fr))}
+.transfer-summary-card,.transfer-family-card{background:linear-gradient(145deg,#211a49,#171331)!important;border:1px solid #51458a!important;color:#f7f4ff!important;box-shadow:0 8px 24px rgba(0,0,0,.22)!important}
+.transfer-summary-card small,.transfer-family-head small,.transfer-family-head>span,.transfer-family-stats small,.transfer-invoice-line,.transfer-profit-line,.transfer-row>div small{color:#c7bee9!important}
+.transfer-summary-card strong,.transfer-family-head>div strong,.transfer-family-stats strong,.transfer-invoice-line strong,.transfer-profit-line strong,.transfer-row>div strong,.transfer-row>strong,.transfer-rows-title{color:#fff!important}
+.transfer-family-head,.transfer-invoice-line,.transfer-profit-line,.transfer-row{border-color:#44396f!important}
+.transfer-family-stats>div{background:#30275b!important;border:1px solid #453a76}
+.transfer-method{background:#44386f!important;color:#f4efff!important}
+.transfer-profit-line strong{color:#55e0ae!important}
+
 .transfers-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
 .transfer-summary-card,.transfer-family-card{background:#fff;border:1px solid #e8edf5;border-radius:16px;padding:14px;box-shadow:0 5px 18px rgba(24,39,75,.04)}
 .transfer-summary-card{display:flex;flex-direction:column;gap:8px;min-width:0}.transfer-summary-card small,.transfer-family-head small{font-size:10px;color:var(--muted);font-weight:800}.transfer-summary-card strong{font-size:16px;color:var(--ink)}
