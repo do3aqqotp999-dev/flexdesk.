@@ -448,21 +448,58 @@ function searchHomeCustomerLine(event) {
     input.focus();
     return;
   }
-  const matches = [];
+
+  const familyMatches = data.families.filter(family =>
+    normalizeLookupPhone(family.personalNumber) === query
+  );
+  const memberMatches = [];
   data.families.forEach(family => {
     (family.members || []).forEach(member => {
-      if (normalizeLookupPhone(member.number) === query) matches.push({ family, member });
+      if (normalizeLookupPhone(member.number) === query) memberMatches.push({ family, member });
     });
   });
-  if (!matches.length) {
-    host.innerHTML = '<div class="home-lookup-message is-empty">ملقيناش الرقم ده في العائلات المسجلة في الشهر المفتوح.</div>';
+
+  if (familyMatches.length > 1) {
+    host.innerHTML = '<div class="home-lookup-message is-empty">الرقم متسجل كرقم أساسي لأكتر من عيلة. راجع تسجيل الأرقام.</div>';
     return;
   }
-  if (matches.length > 1) {
+  if (familyMatches.length === 1) {
+    const family = familyMatches[0];
+    const sameFamilyMembers = memberMatches.filter(match => match.family.id === family.id);
+    const otherFamilyMembers = memberMatches.filter(match => match.family.id !== family.id);
+    if (otherFamilyMembers.length || sameFamilyMembers.length > 1) {
+      host.innerHTML = '<div class="home-lookup-message is-empty">الرقم متسجل أكتر من مرة. راجع تسجيل الأرقام في العائلات.</div>';
+      return;
+    }
+    if (sameFamilyMembers.length === 1) {
+      memberMatches.length = 0;
+      memberMatches.push(sameFamilyMembers[0]);
+    } else {
+      const familyDay = family.personalCycleDay || '—';
+      const familyName = String(family.name || '').trim();
+      host.innerHTML = `<article class="home-lookup-card">
+        <div class="home-lookup-card-head"><div><small>رقم العيلة الأساسي</small><strong dir="ltr">${escapeHtml(family.personalNumber || query)}</strong></div><span class="home-lookup-payment is-paid">رقم أساسي</span></div>
+        ${familyName ? `<div class="home-lookup-customer">اسم العيلة: <strong>${escapeHtml(familyName)}</strong></div>` : ''}
+        <div class="home-lookup-details">
+         <div><small>رقم العيلة الأساسي</small><strong dir="ltr">${escapeHtml(family.personalNumber || query)}</strong></div>
+         <div><small>يوم التجديد</small><strong>${familyDay === '—' ? 'غير محدد' : `يوم ${escapeHtml(familyDay)}`}</strong></div>
+         <div><small>الخطوط التابعة</small><strong>${(family.members || []).length} من 6 خطوط</strong></div>
+         <div><small>حالة البحث</small><strong class="lookup-paid-text">العيلة مسجلة</strong></div>
+        </div>
+       </article>`;
+      return;
+    }
+  }
+
+  if (!memberMatches.length) {
+    host.innerHTML = '<div class="home-lookup-message is-empty">ملقيناش الرقم ده كرقم عيلة أساسي أو رقم عميل في الشهر المفتوح.</div>';
+    return;
+  }
+  if (memberMatches.length > 1) {
     host.innerHTML = '<div class="home-lookup-message is-empty">الرقم متسجل أكتر من مرة. راجع تسجيل الأرقام في العائلات.</div>';
     return;
   }
-  const { family, member } = matches[0];
+  const { family, member } = memberMatches[0];
   const paid = Boolean(member.invoicePaid);
   const customerName = String(member.customerName || '').trim();
   host.innerHTML = `<article class="home-lookup-card">
