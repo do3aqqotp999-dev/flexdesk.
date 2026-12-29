@@ -91,8 +91,8 @@ function normalizeData(raw) {
 }
 function periodLabel(key) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(key || ''))) return String(key || '');
-  const [year, month] = key.split('-').map(Number);
-  return new Date(year, month - 1, 1).toLocaleDateString('ar-EG', { month:'long', year:'numeric' });
+  const [year, month] = key.split('-');
+  return `${month}/${year}`;
 }
 function renderPeriodControls() {
   const picker = document.getElementById('periodPicker');
