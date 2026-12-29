@@ -427,7 +427,7 @@ function renderFamilies(filter = activeFamilyFilter) {
     const memberMatch = f.members.some(m => [m.customerName, m.number, m.gigs].join(' ').toLocaleLowerCase().includes(query));
     return familyFields.includes(query) || memberMatch;
   });
-  if (!families.length) return query ? `<div class="empty-state"><svg><use href="#i-search"/></svg><h3>مفيش نتائج مطابقة</h3><p>جرّب البحث باسم العميل أو رقم الهاتف أو رقمك الأساسي.</p></div>` : emptyState('مفيش عائلات هنا', 'أضف عيلة واحدة، وسجّل رقمك الشخصي وأرقام العملاء بداخلها.');
+  if (!families.length) return query ? `<div class="empty-state"><svg><use href="#i-search"/></svg><h3>مفيش نتائج مطابقة</h3><p>جرّب البحث باسم العميل أو رقم الهاتف أو رقم العيلة الأساسي.</p></div>` : emptyState('مفيش عائلات هنا', 'أضف عيلة واحدة، وسجّل رقم العيلة الأساسي وأرقام العملاء بداخلها.');
   return families.map((f, index) => {
     const total = f.members.reduce((s,m) => s + (profit(m) ?? 0), 0);
     const unpaid = f.members.filter(m => !m.invoicePaid).length;
@@ -466,7 +466,7 @@ function renderFamilies(filter = activeFamilyFilter) {
       <button class="family-card-open" type="button" onclick="openFamilyDetails('${f.id}')" aria-label="عرض تفاصيل الرقم ${escapeHtml(f.personalNumber)}">
        <div class="family-card-banner">
         <div class="family-card-mark"><svg><use href="#i-phone"/></svg></div>
-        <div class="family-card-identity"><span class="family-card-label">رقمك الأساسي</span><strong class="family-number-title" dir="ltr">${escapeHtml(f.personalNumber || 'رقم غير محدد')}</strong></div>
+        <div class="family-card-identity"><span class="family-card-label">رقم العيلة الأساسي</span><strong class="family-number-title" dir="ltr">${escapeHtml(f.personalNumber || 'رقم غير محدد')}</strong></div>
         <span class="family-cycle-badge ${f.personalCycleDay === '16' ? 'day-16' : f.personalCycleDay === '1' ? 'day-1' : 'cycle-unset'}">${f.personalCycleDay ? `باقة يوم ${escapeHtml(f.personalCycleDay)}` : 'حدد دورة الباقة'}</span>
        </div>
        <div class="family-card-progress"><div class="family-count">${f.members.length} من 6 خطوط</div><div class="family-progress-track"><span style="width:${Math.min(100, (f.members.length / 6) * 100)}%"></span></div><span class="family-open-hint">التفاصيل <svg><use href="#i-arrow-left"/></svg></span></div>
@@ -597,7 +597,7 @@ function renderUnpaidInvoices() {
     return `<article class="unpaid-invoice-card">
       <div class="unpaid-invoice-head">
         <span class="unpaid-invoice-icon"><svg><use href="#i-file"/></svg></span>
-        <div class="unpaid-invoice-identity"><strong>${escapeHtml(member.customerName || 'عميل بدون اسم')}</strong><span dir="ltr">${escapeHtml(member.number)}</span><small>رقمك الأساسي: <b dir="ltr">${escapeHtml(member.personalNumber || 'غير محدد')}</b></small></div>
+        <div class="unpaid-invoice-identity"><strong>${escapeHtml(member.customerName || 'عميل بدون اسم')}</strong><span dir="ltr">${escapeHtml(member.number)}</span><small>رقم العيلة الأساسي: <b dir="ltr">${escapeHtml(member.personalNumber || 'غير محدد')}</b></small></div>
         <span class="unpaid-pill">غير مدفوعة</span>
       </div>
       <div class="unpaid-invoice-meta"><span>${escapeHtml(member.gigs)} جيجا</span><span>دورة يوم ${escapeHtml(member.cycleDay || '1')}</span><span>المطلوب: ${sale == null ? 'سعر البيع غير محدد' : money(sale - discountValue(member))}</span></div>
@@ -669,7 +669,7 @@ function renderFamilyDetails() {
    <div class="detail-page-head"><button class="detail-back" type="button" onclick="navigate('families')"><svg><use href="#i-arrow-left"/></svg> رجوع للعائلات</button><button class="detail-edit-family" type="button" onclick="editFamily('${family.id}')"><svg><use href="#i-edit"/></svg> تعديل بيانات العيلة</button></div>
    <section class="detail-hero-card">
     <div class="detail-hero-orb orb-a"></div><div class="detail-hero-orb orb-b"></div>
-    <div class="detail-hero-content"><span class="detail-kicker"><svg><use href="#i-sparkles"/></svg> رقمك الأساسي</span><h1 dir="ltr">${escapeHtml(family.personalNumber)}</h1><span class="detail-cycle ${family.personalCycleDay === '16' ? 'day-16' : 'day-1'}"><svg><use href="#i-calendar"/></svg> باقة يوم ${escapeHtml(family.personalCycleDay || '—')}</span></div>
+    <div class="detail-hero-content"><span class="detail-kicker"><svg><use href="#i-sparkles"/></svg> رقم العيلة الأساسي</span><h1 dir="ltr">${escapeHtml(family.personalNumber)}</h1><span class="detail-cycle ${family.personalCycleDay === '16' ? 'day-16' : 'day-1'}"><svg><use href="#i-calendar"/></svg> باقة يوم ${escapeHtml(family.personalCycleDay || '—')}</span></div>
     <div class="detail-hero-icon"><svg><use href="#i-phone"/></svg></div>
    </section>
    <div class="detail-stats-grid">
@@ -961,8 +961,8 @@ function saveFamilyWizard(event) {
   event.preventDefault();
   const personalNumber = document.getElementById('personalNumber').value.trim();
   const personalCycleDay = document.getElementById('personalCycleDay').value;
-  if (!personalNumber) return toast('اكتب رقمك الشخصي');
-  if (!personalCycleDay) return toast('اختار دورة باقة رقمك الأساسي: يوم 1 أو يوم 16');
+  if (!personalNumber) return toast('اكتب رقم العيلة الأساسي');
+  if (!personalCycleDay) return toast('اختار دورة باقة رقم العيلة الأساسي: يوم 1 أو يوم 16');
   const rows = [...document.querySelectorAll('[data-member-entry]')];
   if (!rows.length || rows.length > 6) return toast('العيلة لازم تضم من رقم إلى 6 أرقام');
   const members = [];
@@ -1573,7 +1573,7 @@ document.addEventListener('click', event => {
 });
 window.addEventListener('DOMContentLoaded', () => { setFamilyFilters(); setLineFilters(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=30').catch(error => console.warn('Service worker registration failed', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=31').catch(error => console.warn('Service worker registration failed', error)));
 }
 
 window.openStoreOrders = openStoreOrders;
