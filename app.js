@@ -49,20 +49,75 @@ function normalizeMember(member) {
     invoicePaid: Boolean(member.invoicePaid), cycleDay: String(member.cycleDay || '1')
   };
 }
+function currentMonthKey(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+function normalizeFamilyList(families) {
+  return (Array.isArray(families) ? families : []).map(f => ({
+    id:f.id || uid(), name:f.name || '', personalNumber:f.personalNumber || '',
+    personalCycleDay:['1','16'].includes(String(f.personalCycleDay || '')) ? String(f.personalCycleDay) : '',
+    members:Array.isArray(f.members) ? f.members.map(normalizeMember) : []
+  }));
+}
 function normalizeData(raw) {
-  if (raw && Array.isArray(raw.families)) {
-    return { families: raw.families.map(f => ({ id:f.id || uid(), name:f.name || '', personalNumber:f.personalNumber || '', personalCycleDay:['1','16'].includes(String(f.personalCycleDay || '')) ? String(f.personalCycleDay) : '', members:Array.isArray(f.members) ? f.members.map(normalizeMember) : [] })) };
+  const thisMonth = currentMonthKey();
+  if (raw && raw.periods && typeof raw.periods === 'object' && !Array.isArray(raw.periods)) {
+    const periods = {};
+    Object.entries(raw.periods).forEach(([key, period]) => {
+      if (/^\d{4}-(0[1-9]|1[0-2])$/.test(key)) {
+        const families = Array.isArray(period) ? period : period?.families;
+        periods[key] = { families: normalizeFamilyList(families) };
+      }
+    });
+    if (!Object.keys(periods).length) periods[thisMonth] = { families: [] };
+    const requested = String(raw.activePeriod || '');
+    const activePeriod = periods[requested] ? requested : Object.keys(periods).sort().slice(-1)[0];
+    return { periods, activePeriod, families: periods[activePeriod].families };
   }
-  // Migration from older versions: preserve each old family and all customer numbers.
-  if (raw && Array.isArray(raw.lines)) {
-    const families = raw.lines.flatMap(line => Array.isArray(line.families) ? line.families.map(f => ({
+  let families = [];
+  if (raw && Array.isArray(raw.families)) {
+    families = normalizeFamilyList(raw.families);
+  } else if (raw && Array.isArray(raw.lines)) {
+    // Migration from older versions: preserve each old family and all customer numbers.
+    families = raw.lines.flatMap(line => Array.isArray(line.families) ? line.families.map(f => ({
       id:f.id || uid(), name:f.name || line.name || '', personalNumber:f.personalNumber || '',
-      personalCycleDay:['1','16'].includes(String(f.personalCycleDay || '')) ? String(f.personalCycleDay) : '', legacyLineName: line.name || '', legacyLineNumber: line.number || '',
+      personalCycleDay:['1','16'].includes(String(f.personalCycleDay || '')) ? String(f.personalCycleDay) : '',
+      legacyLineName: line.name || '', legacyLineNumber: line.number || '',
       members:Array.isArray(f.members) ? f.members.map(normalizeMember) : []
     })) : []);
-    return { families };
   }
-  return { families: [] };
+  return { periods: { [thisMonth]: { families } }, activePeriod: thisMonth, families };
+}
+function periodLabel(key) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(key || ''))) return String(key || '');
+  const [year, month] = key.split('-').map(Number);
+  return new Date(year, month - 1, 1).toLocaleDateString('ar-EG', { month:'long', year:'numeric' });
+}
+function renderPeriodControls() {
+  const picker = document.getElementById('periodPicker');
+  const label = document.getElementById('activePeriodLabel');
+  if (picker && data.activePeriod) picker.value = data.activePeriod;
+  if (label) label.textContent = periodLabel(data.activePeriod);
+}
+async function openSelectedPeriod() {
+  const picker = document.getElementById('periodPicker');
+  const key = picker?.value || '';
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(key)) return toast('اختار شهر صحيح الأول.');
+  if (key === data.activePeriod) return toast('أنت بالفعل داخل الشهر ده.');
+  const isNew = !data.periods?.[key];
+  if (isNew && !window.confirm(`شهر ${periodLabel(key)} لسه مش متسجل. هننشئه ببيانات فاضية، والشهور القديمة هتفضل محفوظة. نكمل؟`)) {
+    picker.value = data.activePeriod;
+    return;
+  }
+  await save();
+  data.periods ||= {};
+  if (isNew) data.periods[key] = { families: [] };
+  data.activePeriod = key;
+  data.families = data.periods[key].families;
+  activeFamilyId = null;
+  navigate('home');
+  await save();
+  toast(isNew ? `تم إنشاء شهر ${periodLabel(key)} ببيانات جديدة وفارغة.` : `تم فتح بيانات ${periodLabel(key)}.`);
 }
 function userStorageKey(userId) { return `${STORAGE_KEY}_user_${userId}`; }
 function readStoredData(key) {
@@ -75,7 +130,9 @@ function readStoredData(key) {
   }
 }
 function hasFamilyData(value) {
-  return Boolean(value && Array.isArray(value.families) && value.families.length);
+  if (!value) return false;
+  if (Array.isArray(value.families) && value.families.length) return true;
+  return Boolean(value.periods && Object.values(value.periods).some(period => Array.isArray(period?.families) && period.families.length));
 }
 function updateSyncStatus(message, state='idle') {
   const element = document.getElementById('syncStatus');
@@ -195,6 +252,9 @@ async function save() {
     return;
   }
   const uid = currentUser.uid;
+  data.periods ||= {};
+  data.activePeriod ||= currentMonthKey();
+  data.periods[data.activePeriod] = { families: data.families };
   const payload = JSON.stringify(data);
   try {
     localStorage.setItem(userStorageKey(uid), payload);
@@ -321,6 +381,7 @@ function emptyState(title, description, actionLabel='إضافة عيلة') {
   return `<div class="empty-state"><svg><use href="#i-empty"/></svg><h3>${escapeHtml(title)}</h3><p>${escapeHtml(description)}</p><button class="btn btn-primary" style="margin-top:14px" onclick="openFamilyWizard()"><svg><use href="#i-plus"/></svg>${escapeHtml(actionLabel)}</button></div>`;
 }
 function render() {
+  renderPeriodControls();
   const members = allMembers();
   const unknownPriceCount = members.filter(member => salePrice(member) == null).length;
   const totalProfit = members.reduce((sum, member) => sum + (profit(member) ?? 0), 0);
@@ -366,7 +427,7 @@ function renderFamilies(filter = activeFamilyFilter) {
     const memberMatch = f.members.some(m => [m.customerName, m.number, m.gigs].join(' ').toLocaleLowerCase().includes(query));
     return familyFields.includes(query) || memberMatch;
   });
-  if (!families.length) return query ? `<div class="empty-state"><svg><use href="#i-search"/></svg><h3>مفيش نتائج مطابقة</h3><p>جرّب البحث باسم العميل أو رقم الهاتف أو رقمك الأساسي.</p></div>` : emptyState('مفيش عائلات هنا', 'أضف عيلة واحدة، وسجّل رقمك الشخصي وأرقام العملاء بداخلها.');
+  if (!families.length) return query ? `<div class="empty-state"><svg><use href="#i-search"/></svg><h3>مفيش نتائج مطابقة</h3><p>جرّب البحث باسم العميل أو رقم الهاتف أو رقم العيلة الأساسي.</p></div>` : emptyState('مفيش عائلات هنا', 'أضف عيلة واحدة، وسجّل رقم العيلة الأساسي وأرقام العملاء بداخلها.');
   return families.map((f, index) => {
     const total = f.members.reduce((s,m) => s + (profit(m) ?? 0), 0);
     const unpaid = f.members.filter(m => !m.invoicePaid).length;
@@ -381,6 +442,7 @@ function renderFamilies(filter = activeFamilyFilter) {
           <div class="family-inline-member-identity">
             <strong>${escapeHtml(customerLabel)}</strong>
             <b dir="ltr">${escapeHtml(member.number)}</b>
+            <span class="member-cycle-inline">يوم ${escapeHtml(member.cycleDay || '1')}</span>
           </div>
           <div class="family-inline-actions">
             <button class="member-action edit" type="button" title="تعديل الرقم" aria-label="تعديل ${escapeHtml(member.number)}" onclick="editMember('${f.id}','${member.id}')"><svg><use href="#i-edit"/></svg></button>
@@ -404,7 +466,7 @@ function renderFamilies(filter = activeFamilyFilter) {
       <button class="family-card-open" type="button" onclick="openFamilyDetails('${f.id}')" aria-label="عرض تفاصيل الرقم ${escapeHtml(f.personalNumber)}">
        <div class="family-card-banner">
         <div class="family-card-mark"><svg><use href="#i-phone"/></svg></div>
-        <div class="family-card-identity"><span class="family-card-label">رقمك الأساسي</span><strong class="family-number-title" dir="ltr">${escapeHtml(f.personalNumber || 'رقم غير محدد')}</strong></div>
+        <div class="family-card-identity"><span class="family-card-label">رقم العيلة الأساسي</span><strong class="family-number-title" dir="ltr">${escapeHtml(f.personalNumber || 'رقم غير محدد')}</strong></div>
         <span class="family-cycle-badge ${f.personalCycleDay === '16' ? 'day-16' : f.personalCycleDay === '1' ? 'day-1' : 'cycle-unset'}">${f.personalCycleDay ? `باقة يوم ${escapeHtml(f.personalCycleDay)}` : 'حدد دورة الباقة'}</span>
        </div>
        <div class="family-card-progress"><div class="family-count">${f.members.length} من 6 خطوط</div><div class="family-progress-track"><span style="width:${Math.min(100, (f.members.length / 6) * 100)}%"></span></div><span class="family-open-hint">التفاصيل <svg><use href="#i-arrow-left"/></svg></span></div>
@@ -535,7 +597,7 @@ function renderUnpaidInvoices() {
     return `<article class="unpaid-invoice-card">
       <div class="unpaid-invoice-head">
         <span class="unpaid-invoice-icon"><svg><use href="#i-file"/></svg></span>
-        <div class="unpaid-invoice-identity"><strong>${escapeHtml(member.customerName || 'عميل بدون اسم')}</strong><span dir="ltr">${escapeHtml(member.number)}</span><small>رقمك الأساسي: <b dir="ltr">${escapeHtml(member.personalNumber || 'غير محدد')}</b></small></div>
+        <div class="unpaid-invoice-identity"><strong>${escapeHtml(member.customerName || 'عميل بدون اسم')}</strong><span dir="ltr">${escapeHtml(member.number)}</span><small>رقم العيلة الأساسي: <b dir="ltr">${escapeHtml(member.personalNumber || 'غير محدد')}</b></small></div>
         <span class="unpaid-pill">غير مدفوعة</span>
       </div>
       <div class="unpaid-invoice-meta"><span>${escapeHtml(member.gigs)} جيجا</span><span>دورة يوم ${escapeHtml(member.cycleDay || '1')}</span><span>المطلوب: ${sale == null ? 'سعر البيع غير محدد' : money(sale - discountValue(member))}</span></div>
@@ -584,7 +646,7 @@ function renderFamilyDetails() {
     return `<article class="member-detail-card member-tone-${index % 4}">
       <div class="member-detail-top">
        <div class="member-device-icon"><svg><use href="#i-phone"/></svg></div>
-       <div class="member-detail-identity"><span class="customer-name">${escapeHtml(member.customerName || `العميل ${index + 1}`)}</span><strong dir="ltr">${escapeHtml(member.number)}</strong></div>
+       <div class="member-detail-identity"><span class="customer-name">${escapeHtml(member.customerName || `العميل ${index + 1}`)}</span><strong dir="ltr">${escapeHtml(member.number)}</strong><span class="member-cycle-inline">تجديد يوم ${escapeHtml(member.cycleDay || '1')}</span></div>
        <div class="member-actions">
         <button class="member-action edit" type="button" title="تعديل الرقم" aria-label="تعديل الرقم ${escapeHtml(member.number)}" onclick="editMember('${family.id}','${member.id}')"><svg><use href="#i-edit"/></svg></button>
         <button class="member-action delete" type="button" title="حذف الرقم" aria-label="حذف الرقم ${escapeHtml(member.number)}" onclick="requestDeleteMember('${family.id}','${member.id}')"><svg><use href="#i-trash"/></svg></button>
@@ -607,7 +669,7 @@ function renderFamilyDetails() {
    <div class="detail-page-head"><button class="detail-back" type="button" onclick="navigate('families')"><svg><use href="#i-arrow-left"/></svg> رجوع للعائلات</button><button class="detail-edit-family" type="button" onclick="editFamily('${family.id}')"><svg><use href="#i-edit"/></svg> تعديل بيانات العيلة</button></div>
    <section class="detail-hero-card">
     <div class="detail-hero-orb orb-a"></div><div class="detail-hero-orb orb-b"></div>
-    <div class="detail-hero-content"><span class="detail-kicker"><svg><use href="#i-sparkles"/></svg> رقمك الأساسي</span><h1 dir="ltr">${escapeHtml(family.personalNumber)}</h1><span class="detail-cycle ${family.personalCycleDay === '16' ? 'day-16' : 'day-1'}"><svg><use href="#i-calendar"/></svg> باقة يوم ${escapeHtml(family.personalCycleDay || '—')}</span></div>
+    <div class="detail-hero-content"><span class="detail-kicker"><svg><use href="#i-sparkles"/></svg> رقم العيلة الأساسي</span><h1 dir="ltr">${escapeHtml(family.personalNumber)}</h1><span class="detail-cycle ${family.personalCycleDay === '16' ? 'day-16' : 'day-1'}"><svg><use href="#i-calendar"/></svg> باقة يوم ${escapeHtml(family.personalCycleDay || '—')}</span></div>
     <div class="detail-hero-icon"><svg><use href="#i-phone"/></svg></div>
    </section>
    <div class="detail-stats-grid">
@@ -899,8 +961,8 @@ function saveFamilyWizard(event) {
   event.preventDefault();
   const personalNumber = document.getElementById('personalNumber').value.trim();
   const personalCycleDay = document.getElementById('personalCycleDay').value;
-  if (!personalNumber) return toast('اكتب رقمك الشخصي');
-  if (!personalCycleDay) return toast('اختار دورة باقة رقمك الأساسي: يوم 1 أو يوم 16');
+  if (!personalNumber) return toast('اكتب رقم العيلة الأساسي');
+  if (!personalCycleDay) return toast('اختار دورة باقة رقم العيلة الأساسي: يوم 1 أو يوم 16');
   const rows = [...document.querySelectorAll('[data-member-entry]')];
   if (!rows.length || rows.length > 6) return toast('العيلة لازم تضم من رقم إلى 6 أرقام');
   const members = [];
@@ -1474,6 +1536,7 @@ window.navigate = navigate;
 window.markInvoicePaid = markInvoicePaid;
 window.applyFamilySearch = applyFamilySearch;
 window.openFamilyWizard = openFamilyWizard;
+window.openSelectedPeriod = openSelectedPeriod;
 window.editFamily = editFamily;
 window.openFamilyDetails = openFamilyDetails;
 window.renderFamilyDetails = renderFamilyDetails;
@@ -1510,7 +1573,7 @@ document.addEventListener('click', event => {
 });
 window.addEventListener('DOMContentLoaded', () => { setFamilyFilters(); setLineFilters(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=30').catch(error => console.warn('Service worker registration failed', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=31').catch(error => console.warn('Service worker registration failed', error)));
 }
 
 window.openStoreOrders = openStoreOrders;

@@ -209,7 +209,7 @@ async function initializeFirebaseAuth() {
         if (permission !== 'granted') throw new Error('لم تسمح بالإشعارات. فعّلها من إعدادات الموقع في المتصفح ثم حاول مرة أخرى.');
       }
       if (Notification.permission !== 'granted') return false;
-      const registration = await navigator.serviceWorker.register('./sw.js?v=28');
+      const registration = await navigator.serviceWorker.register('./sw.js?v=29');
       await navigator.serviceWorker.ready;
       if (!pushMessaging) pushMessaging = messagingSdk.getMessaging(firebaseApp);
       const token = await messagingSdk.getToken(pushMessaging, { vapidKey, serviceWorkerRegistration: registration });
