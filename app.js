@@ -130,7 +130,9 @@ function readStoredData(key) {
   }
 }
 function hasFamilyData(value) {
-  return Boolean(value && Array.isArray(value.families) && value.families.length);
+  if (!value) return false;
+  if (Array.isArray(value.families) && value.families.length) return true;
+  return Boolean(value.periods && Object.values(value.periods).some(period => Array.isArray(period?.families) && period.families.length));
 }
 function updateSyncStatus(message, state='idle') {
   const element = document.getElementById('syncStatus');
