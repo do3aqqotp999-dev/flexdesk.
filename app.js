@@ -49,20 +49,75 @@ function normalizeMember(member) {
     invoicePaid: Boolean(member.invoicePaid), cycleDay: String(member.cycleDay || '1')
   };
 }
+function currentMonthKey(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+function normalizeFamilyList(families) {
+  return (Array.isArray(families) ? families : []).map(f => ({
+    id:f.id || uid(), name:f.name || '', personalNumber:f.personalNumber || '',
+    personalCycleDay:['1','16'].includes(String(f.personalCycleDay || '')) ? String(f.personalCycleDay) : '',
+    members:Array.isArray(f.members) ? f.members.map(normalizeMember) : []
+  }));
+}
 function normalizeData(raw) {
-  if (raw && Array.isArray(raw.families)) {
-    return { families: raw.families.map(f => ({ id:f.id || uid(), name:f.name || '', personalNumber:f.personalNumber || '', personalCycleDay:['1','16'].includes(String(f.personalCycleDay || '')) ? String(f.personalCycleDay) : '', members:Array.isArray(f.members) ? f.members.map(normalizeMember) : [] })) };
+  const thisMonth = currentMonthKey();
+  if (raw && raw.periods && typeof raw.periods === 'object' && !Array.isArray(raw.periods)) {
+    const periods = {};
+    Object.entries(raw.periods).forEach(([key, period]) => {
+      if (/^\\d{4}-(0[1-9]|1[0-2])$/.test(key)) {
+        const families = Array.isArray(period) ? period : period?.families;
+        periods[key] = { families: normalizeFamilyList(families) };
+      }
+    });
+    if (!Object.keys(periods).length) periods[thisMonth] = { families: [] };
+    const requested = String(raw.activePeriod || '');
+    const activePeriod = periods[requested] ? requested : Object.keys(periods).sort().at(-1);
+    return { periods, activePeriod, families: periods[activePeriod].families };
   }
-  // Migration from older versions: preserve each old family and all customer numbers.
-  if (raw && Array.isArray(raw.lines)) {
-    const families = raw.lines.flatMap(line => Array.isArray(line.families) ? line.families.map(f => ({
+  let families = [];
+  if (raw && Array.isArray(raw.families)) {
+    families = normalizeFamilyList(raw.families);
+  } else if (raw && Array.isArray(raw.lines)) {
+    // Migration from older versions: preserve each old family and all customer numbers.
+    families = raw.lines.flatMap(line => Array.isArray(line.families) ? line.families.map(f => ({
       id:f.id || uid(), name:f.name || line.name || '', personalNumber:f.personalNumber || '',
-      personalCycleDay:['1','16'].includes(String(f.personalCycleDay || '')) ? String(f.personalCycleDay) : '', legacyLineName: line.name || '', legacyLineNumber: line.number || '',
+      personalCycleDay:['1','16'].includes(String(f.personalCycleDay || '')) ? String(f.personalCycleDay) : '',
+      legacyLineName: line.name || '', legacyLineNumber: line.number || '',
       members:Array.isArray(f.members) ? f.members.map(normalizeMember) : []
     })) : []);
-    return { families };
   }
-  return { families: [] };
+  return { periods: { [thisMonth]: { families } }, activePeriod: thisMonth, families };
+}
+function periodLabel(key) {
+  if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(String(key || ''))) return String(key || '');
+  const [year, month] = key.split('-').map(Number);
+  return new Date(year, month - 1, 1).toLocaleDateString('ar-EG', { month:'long', year:'numeric' });
+}
+function renderPeriodControls() {
+  const picker = document.getElementById('periodPicker');
+  const label = document.getElementById('activePeriodLabel');
+  if (picker && data.activePeriod) picker.value = data.activePeriod;
+  if (label) label.textContent = periodLabel(data.activePeriod);
+}
+async function openSelectedPeriod() {
+  const picker = document.getElementById('periodPicker');
+  const key = picker?.value || '';
+  if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(key)) return toast('اختار شهر صحيح الأول.');
+  if (key === data.activePeriod) return toast('أنت بالفعل داخل الشهر ده.');
+  const isNew = !data.periods?.[key];
+  if (isNew && !window.confirm(`شهر ${periodLabel(key)} لسه مش متسجل. هننشئه ببيانات فاضية، والشهور القديمة هتفضل محفوظة. نكمل؟`)) {
+    picker.value = data.activePeriod;
+    return;
+  }
+  await save();
+  data.periods ||= {};
+  if (isNew) data.periods[key] = { families: [] };
+  data.activePeriod = key;
+  data.families = data.periods[key].families;
+  activeFamilyId = null;
+  navigate('home');
+  await save();
+  toast(isNew ? `تم إنشاء شهر ${periodLabel(key)} ببيانات جديدة وفارغة.` : `تم فتح بيانات ${periodLabel(key)}.`);
 }
 function userStorageKey(userId) { return `${STORAGE_KEY}_user_${userId}`; }
 function readStoredData(key) {
@@ -195,6 +250,9 @@ async function save() {
     return;
   }
   const uid = currentUser.uid;
+  data.periods ||= {};
+  data.activePeriod ||= currentMonthKey();
+  data.periods[data.activePeriod] = { families: data.families };
   const payload = JSON.stringify(data);
   try {
     localStorage.setItem(userStorageKey(uid), payload);
@@ -321,6 +379,7 @@ function emptyState(title, description, actionLabel='إضافة عيلة') {
   return `<div class="empty-state"><svg><use href="#i-empty"/></svg><h3>${escapeHtml(title)}</h3><p>${escapeHtml(description)}</p><button class="btn btn-primary" style="margin-top:14px" onclick="openFamilyWizard()"><svg><use href="#i-plus"/></svg>${escapeHtml(actionLabel)}</button></div>`;
 }
 function render() {
+  renderPeriodControls();
   const members = allMembers();
   const unknownPriceCount = members.filter(member => salePrice(member) == null).length;
   const totalProfit = members.reduce((sum, member) => sum + (profit(member) ?? 0), 0);
@@ -381,6 +440,7 @@ function renderFamilies(filter = activeFamilyFilter) {
           <div class="family-inline-member-identity">
             <strong>${escapeHtml(customerLabel)}</strong>
             <b dir="ltr">${escapeHtml(member.number)}</b>
+            <span class="member-cycle-inline">يوم ${escapeHtml(member.cycleDay || '1')}</span>
           </div>
           <div class="family-inline-actions">
             <button class="member-action edit" type="button" title="تعديل الرقم" aria-label="تعديل ${escapeHtml(member.number)}" onclick="editMember('${f.id}','${member.id}')"><svg><use href="#i-edit"/></svg></button>
@@ -584,7 +644,7 @@ function renderFamilyDetails() {
     return `<article class="member-detail-card member-tone-${index % 4}">
       <div class="member-detail-top">
        <div class="member-device-icon"><svg><use href="#i-phone"/></svg></div>
-       <div class="member-detail-identity"><span class="customer-name">${escapeHtml(member.customerName || `العميل ${index + 1}`)}</span><strong dir="ltr">${escapeHtml(member.number)}</strong></div>
+       <div class="member-detail-identity"><span class="customer-name">${escapeHtml(member.customerName || `العميل ${index + 1}`)}</span><strong dir="ltr">${escapeHtml(member.number)}</strong><span class="member-cycle-inline">تجديد يوم ${escapeHtml(member.cycleDay || '1')}</span></div>
        <div class="member-actions">
         <button class="member-action edit" type="button" title="تعديل الرقم" aria-label="تعديل الرقم ${escapeHtml(member.number)}" onclick="editMember('${family.id}','${member.id}')"><svg><use href="#i-edit"/></svg></button>
         <button class="member-action delete" type="button" title="حذف الرقم" aria-label="حذف الرقم ${escapeHtml(member.number)}" onclick="requestDeleteMember('${family.id}','${member.id}')"><svg><use href="#i-trash"/></svg></button>
@@ -1474,6 +1534,7 @@ window.navigate = navigate;
 window.markInvoicePaid = markInvoicePaid;
 window.applyFamilySearch = applyFamilySearch;
 window.openFamilyWizard = openFamilyWizard;
+window.openSelectedPeriod = openSelectedPeriod;
 window.editFamily = editFamily;
 window.openFamilyDetails = openFamilyDetails;
 window.renderFamilyDetails = renderFamilyDetails;
