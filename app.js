@@ -961,6 +961,7 @@ function closeMemberEdit() {
 function toggleMemberEditDiscount() {
   const enabled = document.getElementById('editMemberDiscountEnabled').value === 'yes';
   document.getElementById('editMemberDiscountWrap').classList.toggle('hidden', !enabled);
+  updateMemberEditPreview();
 }
 function updateMemberEditPreview() {
   const gigs = num(document.getElementById('editMemberGigs').value);
@@ -972,6 +973,11 @@ function updateMemberEditPreview() {
   document.getElementById('editPreviewWholesale').textContent = gigs ? money(wholesale(gigs)) : '—';
   document.getElementById('editPreviewSale').textContent = sale == null ? '—' : money(sale);
   document.getElementById('editPreviewProfit').textContent = !gigs || sale == null ? '—' : money(sale - discount - wholesale(gigs));
+  const transferInput = document.getElementById('editMemberTransferAmount');
+  const manualTransfer = document.getElementById('editMemberDiscountEnabled').value === 'yes';
+  transferInput.readOnly = !manualTransfer;
+  transferInput.placeholder = manualTransfer ? 'اكتب المبلغ بعد الخصم' : 'يتحدد تلقائيًا من سعر البيع';
+  if (!manualTransfer) transferInput.value = sale == null ? '' : String(sale);
 }
 async function saveMemberEdit(event) {
   event.preventDefault();
@@ -1001,7 +1007,9 @@ async function saveMemberEdit(event) {
     invoicePaid: document.getElementById('editMemberInvoice').value === 'yes',
     cycleDay: document.getElementById('editMemberCycle').value || '1',
     paymentMethod: document.getElementById('editMemberPaymentMethod').value || '',
-    transferAmount: document.getElementById('editMemberTransferAmount').value.trim()
+    transferAmount: discountEnabled
+      ? document.getElementById('editMemberTransferAmount').value.trim()
+      : (salePrice({ gigs, saleOverride: known ? '' : saleInput }) == null ? '' : String(salePrice({ gigs, saleOverride: known ? '' : saleInput })))
   };
   if (member) Object.assign(member, updatedMember);
   else family.members.push(updatedMember);
@@ -1044,7 +1052,7 @@ function memberEntryMarkup(index, member={}) {
       <div class="field ${discountEnabled?'':'hidden'}" data-discount-field><label>قيمة الخصم بالجنيه</label><input data-field="discount" type="number" min="0" step="0.01" inputmode="decimal" value="${discount}" oninput="updateFamilyPreviews()"></div>
       <div class="field"><label>حالة الفاتورة</label><select data-field="invoicePaid"><option value="no" ${invoicePaid?'':'selected'}>لسه مدفعتش</option><option value="yes" ${invoicePaid?'selected':''}>مدفوعة</option></select></div>
       <div class="field"><label>طريقة التحويل</label><select data-field="paymentMethod"><option value="" ${paymentMethod?'':'selected'}>لم يحدد</option><option value="instapay" ${paymentMethod==='instapay'?'selected':''}>إنستا باي</option><option value="vodafone" ${paymentMethod==='vodafone'?'selected':''}>فودافون كاش</option></select></div>
-      <div class="field"><label>المبلغ المحوّل بالجنيه</label><input data-field="transferAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="مثال: 300" value="${transferAmount}"></div>
+      <div class="field"><label>المبلغ المحوّل بالجنيه</label><input data-field="transferAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="يتحدد تلقائيًا من سعر البيع" value="${transferAmount}" ${discountEnabled?'':'readonly'}></div>
       <div class="field"><label>دورة الباقة</label><select data-field="cycleDay"><option value="1" ${cycleDay==='1'?'selected':''}>يوم 1</option><option value="16" ${cycleDay==='16'?'selected':''}>يوم 16</option></select></div>
       <div class="field wide ${Object.prototype.hasOwnProperty.call(SALE_PRICES, num(member.gigs))?'hidden':''}" data-manual-sale-field><label>سعر البيع (للباقات غير الموجودة بالجدول فقط)</label><input data-field="saleOverride" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر البيع" value="${saleOverride}" oninput="updateFamilyPreviews()"></div>
     </div>
@@ -1099,6 +1107,9 @@ function toggleDiscountField(select) {
   const field = row.querySelector('[data-discount-field]');
   field.classList.toggle('hidden', select.value !== 'yes');
   if (select.value !== 'yes') row.querySelector('[data-field="discount"]').value = '0';
+  const transferInput = row.querySelector('[data-field="transferAmount"]');
+  transferInput.readOnly = select.value !== 'yes';
+  transferInput.placeholder = select.value === 'yes' ? 'اكتب المبلغ بعد الخصم' : 'يتحدد تلقائيًا من سعر البيع';
 }
 function updateFamilyPreviews() {
   document.querySelectorAll('[data-member-entry]').forEach(row => {
@@ -1112,6 +1123,11 @@ function updateFamilyPreviews() {
     const sale = isKnown ? SALE_PRICES[gigs] : (manualInput.value === '' ? null : num(manualInput.value));
     const whole = gigs ? wholesale(gigs) : null;
     const gain = sale == null || !gigs ? null : sale - discount - whole;
+    const transferInput = row.querySelector('[data-field="transferAmount"]');
+    const manualTransfer = discountEnabled;
+    transferInput.readOnly = !manualTransfer;
+    transferInput.placeholder = manualTransfer ? 'اكتب المبلغ بعد الخصم' : 'يتحدد تلقائيًا من سعر البيع';
+    if (!manualTransfer) transferInput.value = sale == null ? '' : String(sale);
     row.querySelector('[data-wholesale]').textContent = whole == null ? '—' : money(whole);
     row.querySelector('[data-sale]').textContent = sale == null ? '—' : money(sale);
     row.querySelector('[data-profit]').textContent = gain == null ? '—' : money(gain);
@@ -1147,7 +1163,7 @@ function saveFamilyWizard(event) {
         id: row.dataset.memberId || uid(), customerName, number, gigs, saleOverride: Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) ? '' : saleOverride,
         discountEnabled, discount: discountEnabled ? (get('discount') || '0') : '0',
         invoicePaid: get('invoicePaid') === 'yes', cycleDay: get('cycleDay') || '1',
-        paymentMethod: get('paymentMethod') || '', transferAmount: get('transferAmount').trim()
+        paymentMethod: get('paymentMethod') || '', transferAmount: discountEnabled ? get('transferAmount').trim() : (salePrice({ gigs, saleOverride: Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) ? '' : saleOverride }) == null ? '' : String(salePrice({ gigs, saleOverride: Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) ? '' : saleOverride })))
       });
     }
     Object.assign(family, { name: personalNumber, personalNumber, personalCycleDay, members });
