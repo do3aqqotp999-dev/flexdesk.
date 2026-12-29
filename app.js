@@ -433,6 +433,49 @@ function render() {
     document.getElementById('financeRows').insertAdjacentHTML('beforeend', `<tr><td colspan="7" class="muted">تنبيه: ${unknownPriceCount} رقم بسعة غير موجودة في جدول البيع ويحتاج سعر بيع يدوي.</td></tr>`);
   }
 }
+function normalizeLookupPhone(value) {
+  const arabicDigits = String(value ?? '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))).replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
+  return arabicDigits.replace(/\D/g, '');
+}
+function searchHomeCustomerLine(event) {
+  event?.preventDefault();
+  const input = document.getElementById('homeCustomerLookupInput');
+  const host = document.getElementById('homeCustomerLookupResult');
+  if (!input || !host) return;
+  const query = normalizeLookupPhone(input.value);
+  if (!query) {
+    host.innerHTML = '<div class="home-lookup-message">اكتب رقم العميل الأول علشان نبحث عنه.</div>';
+    input.focus();
+    return;
+  }
+  const matches = [];
+  data.families.forEach(family => {
+    (family.members || []).forEach(member => {
+      if (normalizeLookupPhone(member.number) === query) matches.push({ family, member });
+    });
+  });
+  if (!matches.length) {
+    host.innerHTML = '<div class="home-lookup-message is-empty">ملقيناش الرقم ده في العائلات المسجلة في الشهر المفتوح.</div>';
+    return;
+  }
+  if (matches.length > 1) {
+    host.innerHTML = '<div class="home-lookup-message is-empty">الرقم متسجل أكتر من مرة. راجع تسجيل الأرقام في العائلات.</div>';
+    return;
+  }
+  const { family, member } = matches[0];
+  const paid = Boolean(member.invoicePaid);
+  const customerName = String(member.customerName || '').trim();
+  host.innerHTML = `<article class="home-lookup-card">
+    <div class="home-lookup-card-head"><div><small>رقم العميل</small><strong dir="ltr">${escapeHtml(member.number || query)}</strong></div><span class="home-lookup-payment ${paid ? 'is-paid' : 'is-unpaid'}">${paid ? 'مدفوعة' : 'لم تُدفع'}</span></div>
+    ${customerName ? `<div class="home-lookup-customer">اسم العميل: <strong>${escapeHtml(customerName)}</strong></div>` : ''}
+    <div class="home-lookup-details">
+     <div><small>الخط الأساسي للعيلة</small><strong dir="ltr">${escapeHtml(family.personalNumber || family.name || '—')}</strong></div>
+     <div><small>يوم التجديد</small><strong>يوم ${escapeHtml(member.cycleDay || '1')}</strong></div>
+     <div><small>الباقة</small><strong dir="ltr">${escapeHtml(member.gigs || '—')} GB</strong></div>
+     <div><small>حالة الفاتورة</small><strong class="${paid ? 'lookup-paid-text' : 'lookup-unpaid-text'}">${paid ? 'مدفوعة' : 'غير مدفوعة'}</strong></div>
+    </div>
+   </article>`;
+}
 function renderFamilies(filter = activeFamilyFilter) {
   let families = data.families.slice();
   const query = (document.getElementById('familySearch')?.value || '').trim().toLocaleLowerCase();
@@ -1582,7 +1625,7 @@ window.setAuthUser = setAuthUser;
 window.navigate = navigate;
 window.markInvoicePaid = markInvoicePaid;
 window.applyFamilySearch = applyFamilySearch;
-window.openFamilyWizard = openFamilyWizard;
+window.openFamilyWizard = openFamilyWizard;\nwindow.searchHomeCustomerLine = searchHomeCustomerLine;
 window.openSelectedPeriod = openSelectedPeriod;
 window.editFamily = editFamily;
 window.openFamilyDetails = openFamilyDetails;
@@ -1620,7 +1663,7 @@ document.addEventListener('click', event => {
 });
 window.addEventListener('DOMContentLoaded', () => { setFamilyFilters(); setLineFilters(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=36').catch(error => console.warn('Service worker registration failed', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=37').catch(error => console.warn('Service worker registration failed', error)));
 }
 
 window.openStoreOrders = openStoreOrders;

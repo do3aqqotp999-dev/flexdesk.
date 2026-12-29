@@ -12,9 +12,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <title>FlexDesk — إدارة WE Flex</title>
-  <link rel="stylesheet" href="./styles.css?v=29">
+  <link rel="stylesheet" href="./styles.css?v=30">
   <script src="./firebase-config.js?v=18"></script>
-  <script defer src="./app.js?v=36"></script>
+  <script defer src="./app.js?v=37"></script>
   <script type="module" src="./auth.js?v=24"></script>
 </head>
 <body>
@@ -114,6 +114,14 @@
     <button class="add-family-hero" onclick="openFamilyWizard()"><span class="hero-icon"><svg><use href="#i-users"/></svg></span><span><strong>إضافة عيلة جديدة</strong><small>إنشاء عيلة وإضافة أرقامها</small></span><b>←</b></button>
     <button class="add-line-hero" onclick="openNewLineModal(true)"><span class="hero-icon"><svg><use href="#i-phone"/></svg></span><span><strong>إضافة خط جديد</strong><small>اختار العيلة وسجّل رقم العميل</small></span><b>←</b></button>
    </div>
+   <section class="home-number-lookup" aria-label="البحث عن رقم عميل">
+    <div class="home-number-lookup-head"><div><h3>بحث عن رقم عميل</h3><p>اكتب رقم العميل لمعرفة بياناته ومكان تسجيله</p></div><span class="home-lookup-icon"><svg><use href="#i-search"/></svg></span></div>
+    <form class="home-number-lookup-form" onsubmit="searchHomeCustomerLine(event)">
+     <input id="homeCustomerLookupInput" type="tel" inputmode="tel" autocomplete="off" placeholder="اكتب رقم العميل هنا..." aria-label="رقم العميل المطلوب البحث عنه">
+     <button class="btn btn-primary" type="submit">بحث</button>
+    </form>
+    <div id="homeCustomerLookupResult" class="home-number-lookup-result" aria-live="polite"></div>
+   </section>
    <div class="panel recent-panel"><div class="panel-title"><h3>الخطوط حسب العيلة</h3><button class="textbtn" onclick="navigate('lines')">عرض الكل</button></div><div id="recentLines"></div></div>
   </section>
   <section class="page hidden" id="page-families"><div class="pagebar"><div><h1>العائلات</h1><p>ابحث برقم العميل أو اسمه أو رقم العيلة الأساسي</p></div><button class="btn btn-primary" onclick="openFamilyWizard()"><svg><use href="#i-plus"/></svg>إضافة عيلة</button></div><label class="search-field" for="familySearch"><svg><use href="#i-search"/></svg><input id="familySearch" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="ابحث باسم العميل أو رقم الهاتف..."><span class="search-hint">بحث</span></label><div class="filters" id="familyFilters"><button class="filter active" data-filter="all">الكل</button><button class="filter" data-filter="unpaid">عائلات لديها مستحقات</button><button class="filter" data-filter="discount">عليها خصم</button></div><div class="family-list" id="familiesList"></div></section>
