@@ -14,7 +14,7 @@
   <title>FlexDesk — إدارة WE Flex</title>
   <link rel="stylesheet" href="./styles.css?v=28">
   <script src="./firebase-config.js?v=18"></script>
-  <script defer src="./app.js?v=30"></script>
+  <script defer src="./app.js?v=31"></script>
   <script type="module" src="./auth.js?v=24"></script>
 </head>
 <body>
@@ -204,7 +204,7 @@
     <div class="field"><label for="editMemberDiscountEnabled">هل يوجد خصم؟</label><select id="editMemberDiscountEnabled" onchange="toggleMemberEditDiscount();updateMemberEditPreview()"><option value="no">مفيش خصم</option><option value="yes">فيه خصم</option></select></div>
     <div class="field hidden" id="editMemberDiscountWrap"><label for="editMemberDiscount">قيمة الخصم بالجنيه</label><input id="editMemberDiscount" type="number" min="0" step="0.01" inputmode="decimal" value="0" oninput="updateMemberEditPreview()"></div>
     <div class="field"><label for="editMemberInvoice">حالة الفاتورة</label><select id="editMemberInvoice"><option value="no">لسه مدفعتش</option><option value="yes">مدفوعة</option></select></div>
-    <div class="field wide hidden" id="editMemberSaleWrap"><label for="editMemberSale">سعر البيع اليدوي</label><input id="editMemberSale" type="number" min="0" step="0.01" inputmode="decimal" oninput="updateMemberEditPreview()"></div>
+    <div class="field wide" id="editMemberSaleWrap"><label for="editMemberSale">سعر بيع الجيجا (جنيه)</label><input id="editMemberSale" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="مثال: 12" oninput="updateMemberEditPreview()"></div>
    </div>
    <div class="price-preview edit-price-preview"><div class="price-chip"><span>سعر الجملة</span><strong id="editPreviewWholesale">—</strong></div><div class="price-chip"><span>سعر البيع</span><strong id="editPreviewSale">—</strong></div><div class="price-chip profit"><span>المكسب بعد الخصم</span><strong id="editPreviewProfit">—</strong></div></div>
    <div class="form-actions"><button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg> <span id="memberEditSubmitLabel">حفظ التعديل</span></button><button class="btn btn-soft" type="button" onclick="closeMemberEdit()">إلغاء</button></div>
