@@ -36,7 +36,7 @@ self.addEventListener('notificationclick', event => {
 });
 
 const CACHE_NAME = 'flexdesk-shell-v40';
-const SHELL = ['./','./index.html','./styles.css?v=28','./app.js?v=32','./auth.js?v=24','./firebase-config.js?v=18','./manifest.webmanifest','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./mascot.png','./store.html','./store.css?v=35','./store.js?v=37','./store-hero.webp'];
+const SHELL = ['./','./index.html','./styles.css?v=29','./app.js?v=32','./auth.js?v=24','./firebase-config.js?v=18','./manifest.webmanifest','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./mascot.png','./store.html','./store.css?v=35','./store.js?v=37','./store-hero.webp'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
