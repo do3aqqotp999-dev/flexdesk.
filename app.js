@@ -97,6 +97,20 @@ function periodLabel(key) {
 function renderPeriodControls() {
   const picker = document.getElementById('periodPicker');
   const label = document.getElementById('activePeriodLabel');
+  if (picker && !picker.options.length) {
+    const currentYear = Number(currentMonthKey().slice(0, 4));
+    const knownYears = Object.keys(data.periods || {}).map(key => Number(String(key).slice(0, 4))).filter(Number.isFinite);
+    const firstYear = Math.min(2020, currentYear, ...knownYears);
+    const lastYear = Math.max(currentYear + 2, ...knownYears);
+    const options = [];
+    for (let year = lastYear; year >= firstYear; year--) {
+      for (let month = 12; month >= 1; month--) {
+        const key = `${year}-${String(month).padStart(2, '0')}`;
+        options.push(`<option value="${key}">${String(month).padStart(2, '0')}/${year}</option>`);
+      }
+    }
+    picker.innerHTML = options.join('');
+  }
   if (picker && data.activePeriod) picker.value = data.activePeriod;
   if (label) label.textContent = periodLabel(data.activePeriod);
 }
@@ -1594,7 +1608,7 @@ document.addEventListener('click', event => {
 });
 window.addEventListener('DOMContentLoaded', () => { setFamilyFilters(); setLineFilters(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=33').catch(error => console.warn('Service worker registration failed', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=35').catch(error => console.warn('Service worker registration failed', error)));
 }
 
 window.openStoreOrders = openStoreOrders;

@@ -14,7 +14,7 @@
   <title>FlexDesk — إدارة WE Flex</title>
   <link rel="stylesheet" href="./styles.css?v=29">
   <script src="./firebase-config.js?v=18"></script>
-  <script defer src="./app.js?v=34"></script>
+  <script defer src="./app.js?v=35"></script>
   <script type="module" src="./auth.js?v=24"></script>
 </head>
 <body>
@@ -100,7 +100,7 @@
   <section class="page" id="page-home">
   <section class="month-workspace" aria-label="اختيار شهر العمل">
    <div class="month-workspace-copy"><small>الشهر المفتوح حاليًا</small><strong id="activePeriodLabel">—</strong><p>كل شهر له عائلات وخطوط مستقلة، والشهور القديمة محفوظة.</p></div>
-   <div class="month-workspace-actions"><label for="periodPicker">اختار الشهر</label><input id="periodPicker" type="month"><button class="btn btn-primary" type="button" onclick="openSelectedPeriod()">فتح الشهر</button></div>
+   <div class="month-workspace-actions"><label for="periodPicker">اختار الشهر</label><select id="periodPicker" aria-label="اختيار الشهر بالأرقام"></select><button class="btn btn-primary" type="button" onclick="openSelectedPeriod()">فتح الشهر</button></div>
   </section>
 
    <div class="section-head"><div><h2>نظرة عامة</h2><p>ملخص حساباتك الحالية</p></div><span class="period">حتى الآن</span></div>
