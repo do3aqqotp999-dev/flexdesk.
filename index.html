@@ -103,13 +103,7 @@
    <div class="month-workspace-actions"><label for="periodPicker">اختار الشهر</label><select id="periodPicker" aria-label="اختيار الشهر بالأرقام"></select><button class="btn btn-primary" type="button" onclick="openSelectedPeriod()">فتح الشهر</button></div>
   </section>
 
-   <div class="section-head"><div><h2>نظرة عامة</h2><p>ملخص حساباتك الحالية</p></div><span class="period">حتى الآن</span></div>
-   <div class="stats">
-    <div class="stat"><div class="stat-top"><span class="stat-label">أرقام العملاء</span><span class="stat-icon i-blue"><svg><use href="#i-phone"/></svg></span></div><div class="stat-value" id="stat-members">0</div><div class="stat-sub">رقم مسجل</div></div>
-    <div class="stat"><div class="stat-top"><span class="stat-label">العائلات</span><span class="stat-icon i-cyan"><svg><use href="#i-users"/></svg></span></div><div class="stat-value" id="stat-families">0</div><div class="stat-sub">عيلة مسجلة</div></div>
-    <div class="stat"><div class="stat-top"><span class="stat-label">صافي المكسب</span><span class="stat-icon i-green"><svg><use href="#i-chart"/></svg></span></div><div class="stat-value" id="stat-profit">0 ج</div><div class="stat-sub">بعد الخصومات</div></div>
-    <div class="stat"><div class="stat-top"><span class="stat-label">فواتير مستحقة</span><span class="stat-icon i-orange"><svg><use href="#i-file"/></svg></span></div><div class="stat-value" id="stat-unpaid">0</div><div class="stat-sub">رقم لم تُدفع فاتورته</div></div>
-   </div>
+   <div class="section-head"><div><h2>نظرة عامة</h2><p>إدارة العائلات والخطوط بسهولة</p></div></div>
    <div class="home-actions home-quick-actions">
     <button class="add-family-hero" onclick="openFamilyWizard()"><span class="hero-icon"><svg><use href="#i-users"/></svg></span><span><strong>إضافة عيلة جديدة</strong><small>إنشاء عيلة وإضافة أرقامها</small></span><b>←</b></button>
     <button class="add-line-hero" onclick="openNewLineModal(true)"><span class="hero-icon"><svg><use href="#i-phone"/></svg></span><span><strong>إضافة خط جديد</strong><small>اختار العيلة وسجّل رقم العميل</small></span><b>←</b></button>
@@ -128,19 +122,13 @@
   <section class="page hidden" id="page-reminders"><div class="pagebar"><div><h1>التذكير</h1><p>كل خط أساسي ويوم تجديده. اضغط على الخط لعرض الأرقام التابعة له.</p></div><span class="period">مواعيد الباقات</span></div><div class="reminders-list" id="remindersList"></div></section>
   <section class="page hidden" id="page-lines">
    <div class="pagebar lines-pagebar"><div><h1>الأرقام والخطوط</h1><p>كل أرقام العملاء والعائلات وحالة الفواتير في مكان واحد</p></div><button class="btn btn-primary" type="button" onclick="openNewLineModal()"><svg><use href="#i-plus"/></svg> إضافة خط</button></div>
-   <div class="lines-summary-grid">
-    <div class="lines-summary-card lines-total"><span>إجمالي الخطوط</span><strong id="linesTotalCount">0</strong></div>
-    <div class="lines-summary-card lines-paid"><span>فواتير مدفوعة</span><strong id="linesPaidCount">0</strong></div>
-    <div class="lines-summary-card lines-unpaid"><span>فواتير مستحقة</span><strong id="linesUnpaidCount">0</strong></div>
-    <div class="lines-summary-card lines-profit"><span>إجمالي المكسب</span><strong id="linesProfitTotal">0 ج</strong></div>
-   </div>
    <label class="search-field lines-search-field" for="lineSearch"><svg><use href="#i-search"/></svg><input id="lineSearch" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="ابحث برقم الخط أو اسم العميل أو العيلة..."><span class="search-hint">بحث</span></label>
    <div class="filters lines-filters" id="lineFilters"><button class="filter active" data-line-filter="all">الكل</button><button class="filter" data-line-filter="unpaid">غير مدفوعة</button><button class="filter" data-line-filter="paid">مدفوعة</button><button class="filter" data-line-filter="discount">عليها خصم</button></div>
    <div class="lines-results-head"><strong>قائمة الخطوط</strong><span id="linesResultsCount">0 خط</span></div>
    <div class="lines-list" id="linesList"></div>
   </section>
-  <section class="page hidden" id="page-transfers"><div class="pagebar"><div><h1>سجل التحويلات</h1><p>تحويلات العملاء مقسمة حسب العيلة وطريقة الدفع</p></div><span class="period">فاتورة العيلة 1700 ج</span></div><div class="transfers-summary-grid"><div class="transfer-summary-card"><small>إجمالي إنستا باي</small><strong id="transfersInstapayTotal">0 ج</strong></div><div class="transfer-summary-card"><small>إجمالي فودافون كاش</small><strong id="transfersVodafoneTotal">0 ج</strong></div><div class="transfer-summary-card"><small>إجمالي التحويلات</small><strong id="transfersCollectedTotal">0 ج</strong></div></div><div id="transfersFamiliesList" class="transfers-families-list"></div></section>
-  <section class="page hidden" id="page-unpaid"><div class="pagebar"><div><h1>الفواتير المستحقة</h1><p>كل أرقام العملاء التي لم تُسدد فواتيرها</p></div><span class="unpaid-total-pill"><svg><use href="#i-receipt"/></svg><b id="unpaidPageCount">0</b> فاتورة</span></div><div class="unpaid-page-note"><svg><use href="#i-sparkles"/></svg><span>هنا هتلاقي المستحقات فقط، وتقدر تسجل الدفع بضغطة واحدة.</span></div><div class="unpaid-invoices-list" id="unpaidInvoicesList"></div></section>
+  <section class="page hidden" id="page-transfers"><div class="pagebar"><div><h1>سجل التحويلات</h1><p>تحويلات العملاء مقسمة حسب العيلة وطريقة الدفع</p></div><span class="period">فاتورة العيلة 1700 ج</span></div><div class="transfers-summary-grid"><div class="transfer-summary-card"><small>إنستا باي</small><strong id="transfersInstapayTotal">0 ج</strong></div><div class="transfer-summary-card"><small>فودافون كاش</small><strong id="transfersVodafoneTotal">0 ج</strong></div></div><div id="transfersFamiliesList" class="transfers-families-list"></div></section>
+  <section class="page hidden" id="page-unpaid"><div class="pagebar"><div><h1>الفواتير المستحقة</h1><p>كل أرقام العملاء التي لم تُسدد فواتيرها</p></div></div><div class="unpaid-page-note"><svg><use href="#i-sparkles"/></svg><span>هنا هتلاقي المستحقات فقط، وتقدر تسجل الدفع بضغطة واحدة.</span></div><div class="unpaid-invoices-list" id="unpaidInvoicesList"></div></section>
   <section class="page hidden" id="page-family-details">
    <div id="familyDetailsContent"></div>
   </section>
