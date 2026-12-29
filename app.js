@@ -12,6 +12,7 @@ let toastTimer = null;
 let editingFamilyId = null;
 let currentUser = null;
 let activeFamilyId = null;
+let familyDetailsReturnPage = 'families';
 let editingMemberContext = null;
 let pendingConfirmAction = null;
 let activeFamilyFilter = 'all';
@@ -399,6 +400,7 @@ function render() {
   const recentLinesHost = document.getElementById('recentLines');
   if (recentLinesHost) recentLinesHost.innerHTML = renderRecentLines();
   document.getElementById('familiesList').innerHTML = renderFamilies(activeFamilyFilter);
+  renderReminders();
   const linesHost = document.getElementById('linesList');
   if (linesHost) linesHost.innerHTML = renderLines(activeLineFilter);
   updateLinesSummary(members);
@@ -621,17 +623,36 @@ function applyFamilySearch() {
   if (host) host.innerHTML = renderFamilies(activeFamilyFilter);
 }
 
-function openFamilyDetails(familyId) {
+function openFamilyDetails(familyId, returnPage = 'families') {
   const family = data.families.find(item => item.id === familyId);
   if (!family) return toast('العيلة دي مش موجودة');
   activeFamilyId = familyId;
+  familyDetailsReturnPage = returnPage === 'reminders' ? 'reminders' : 'families';
   document.querySelectorAll('.page').forEach(node => node.classList.add('hidden'));
   document.getElementById('page-family-details').classList.remove('hidden');
-  document.querySelectorAll('.nav-item').forEach(node => node.classList.toggle('active', node.dataset.page === 'families'));
+  document.querySelectorAll('.nav-item').forEach(node => node.classList.toggle('active', node.dataset.page === familyDetailsReturnPage));
   renderFamilyDetails();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function renderReminders() {
+  const host = document.getElementById('remindersList');
+  if (!host) return;
+  const families = data.families.filter(f => String(f.personalNumber || '').trim()).slice().sort((a,b) => {
+    const da = ['1','16'].includes(String(a.personalCycleDay)) ? Number(a.personalCycleDay) : 99;
+    const db = ['1','16'].includes(String(b.personalCycleDay)) ? Number(b.personalCycleDay) : 99;
+    return da - db || String(a.personalNumber).localeCompare(String(b.personalNumber), 'en');
+  });
+  if (!families.length) {
+    host.innerHTML = '<div class="reminders-empty"><span class="reminders-empty-icon"><svg><use href="#i-calendar"/></svg></span><strong>مفيش خطوط للتذكير لسه</strong><p>أضف عيلة وسجّل رقمها الأساسي ويوم تجديد الباقة، وهتظهر هنا.</p><button class="btn btn-primary" type="button" onclick="openFamilyWizard()">إضافة عيلة</button></div>';
+    return;
+  }
+  host.innerHTML = families.map(f => {
+    const day = ['1','16'].includes(String(f.personalCycleDay)) ? String(f.personalCycleDay) : '';
+    const count = Array.isArray(f.members) ? f.members.length : 0;
+    return `<button class="reminder-family-card" type="button" onclick="openFamilyDetails('${f.id}','reminders')"><span class="reminder-family-icon"><svg><use href="#i-calendar"/></svg></span><span class="reminder-family-main"><strong dir="ltr">${escapeHtml(f.personalNumber)}</strong><small>${escapeHtml(f.name || 'عيلة بدون اسم')} · ${count} أرقام تابعة</small></span><span class="reminder-family-day ${day === '16' ? 'day-16' : day === '1' ? 'day-1' : 'day-unset'}">${day ? `تجديد يوم ${day}` : 'حدد يوم التجديد'}</span><svg class="reminder-chevron"><use href="#i-arrow-left"/></svg></button>`;
+  }).join('');
+}
 function renderFamilyDetails() {
   const host = document.getElementById('familyDetailsContent');
   if (!host || !activeFamilyId) return;
@@ -666,7 +687,7 @@ function renderFamilyDetails() {
     </article>`;
   }).join('') : `<div class="details-empty"><div class="empty-glow"><svg><use href="#i-users"/></svg></div><strong>لسه مفيش خطوط في العيلة</strong><span>تقدر تضيف أرقام العملاء من تعديل العيلة.</span></div>`;
   host.innerHTML = `
-   <div class="detail-page-head"><button class="detail-back" type="button" onclick="navigate('families')"><svg><use href="#i-arrow-left"/></svg> رجوع للعائلات</button><button class="detail-edit-family" type="button" onclick="editFamily('${family.id}')"><svg><use href="#i-edit"/></svg> تعديل بيانات العيلة</button></div>
+   <div class="detail-page-head"><button class="detail-back" type="button" onclick="navigate(familyDetailsReturnPage)"><svg><use href="#i-arrow-left"/></svg> رجوع</button><button class="detail-edit-family" type="button" onclick="editFamily('${family.id}')"><svg><use href="#i-edit"/></svg> تعديل بيانات العيلة</button></div>
    <section class="detail-hero-card">
     <div class="detail-hero-orb orb-a"></div><div class="detail-hero-orb orb-b"></div>
     <div class="detail-hero-content"><span class="detail-kicker"><svg><use href="#i-sparkles"/></svg> رقم العيلة الأساسي</span><h1 dir="ltr">${escapeHtml(family.personalNumber)}</h1><span class="detail-cycle ${family.personalCycleDay === '16' ? 'day-16' : 'day-1'}"><svg><use href="#i-calendar"/></svg> باقة يوم ${escapeHtml(family.personalCycleDay || '—')}</span></div>
@@ -1573,7 +1594,7 @@ document.addEventListener('click', event => {
 });
 window.addEventListener('DOMContentLoaded', () => { setFamilyFilters(); setLineFilters(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=31').catch(error => console.warn('Service worker registration failed', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=32').catch(error => console.warn('Service worker registration failed', error)));
 }
 
 window.openStoreOrders = openStoreOrders;
