@@ -34,6 +34,7 @@ function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, char
 function wholesale(gigs) { return num(gigs) * 8.5; }
 function salePrice(member) {
   const gigs = num(member.gigs);
+  if (member.salePerGb !== '' && member.salePerGb != null) return gigs * num(member.salePerGb);
   return Object.prototype.hasOwnProperty.call(SALE_PRICES, gigs) ? SALE_PRICES[gigs] : (member.saleOverride === '' || member.saleOverride == null ? null : num(member.saleOverride));
 }
 function discountValue(member) { return member.discountEnabled ? num(member.discount) : 0; }
@@ -45,6 +46,7 @@ function normalizeMember(member) {
   return {
     id: member.id || uid(), customerName: String(member.customerName || ''), number: String(member.number || ''), gigs: String(member.gigs ?? ''),
     saleOverride: member.saleOverride ?? (Object.prototype.hasOwnProperty.call(SALE_PRICES, num(member.gigs)) ? '' : (member.sale ?? '')),
+    salePerGb: member.salePerGb == null ? '' : String(member.salePerGb),
     discountEnabled: Boolean(member.discountEnabled), discount: String(member.discount ?? '0'),
     invoicePaid: Boolean(member.invoicePaid), cycleDay: String(member.cycleDay || '1')
   };
@@ -738,7 +740,9 @@ function editMember(familyId, memberId) {
   document.getElementById('editMemberDiscountEnabled').value = member.discountEnabled ? 'yes' : 'no';
   document.getElementById('editMemberDiscount').value = member.discount || '0';
   document.getElementById('editMemberInvoice').value = member.invoicePaid ? 'yes' : 'no';
-  document.getElementById('editMemberSale').value = member.saleOverride || '';
+  document.getElementById('editMemberSale').value = member.salePerGb != null && member.salePerGb !== ''
+    ? member.salePerGb
+    : (num(member.gigs) > 0 && salePrice(member) != null ? String(salePrice(member) / num(member.gigs)) : '');
   toggleMemberEditDiscount();
   updateMemberEditPreview();
   document.getElementById('memberEditBackdrop').classList.add('show');
@@ -755,9 +759,8 @@ function updateMemberEditPreview() {
   const gigs = num(document.getElementById('editMemberGigs').value);
   const discount = document.getElementById('editMemberDiscountEnabled').value === 'yes' ? num(document.getElementById('editMemberDiscount').value) : 0;
   const saleInput = document.getElementById('editMemberSale');
-  const known = Object.prototype.hasOwnProperty.call(SALE_PRICES, gigs);
-  document.getElementById('editMemberSaleWrap').classList.toggle('hidden', !gigs || known);
-  const sale = known ? SALE_PRICES[gigs] : (saleInput.value === '' ? null : num(saleInput.value));
+  document.getElementById('editMemberSaleWrap').classList.toggle('hidden', !gigs);
+  const sale = !gigs || saleInput.value === '' ? null : gigs * num(saleInput.value);
   document.getElementById('editPreviewWholesale').textContent = gigs ? money(wholesale(gigs)) : '—';
   document.getElementById('editPreviewSale').textContent = sale == null ? '—' : money(sale);
   document.getElementById('editPreviewProfit').textContent = !gigs || sale == null ? '—' : money(sale - discount - wholesale(gigs));
@@ -780,12 +783,11 @@ async function saveMemberEdit(event) {
   if (num(gigs) > MAX_GIGS_PER_MEMBER) return toast(`الحد الأقصى لكل خط عميل ${MAX_GIGS_PER_MEMBER} جيجا`);
   const duplicate = data.families.some(item => item.members.some(existing => existing.number === number && existing.id !== memberId));
   if (duplicate) return toast('رقم الهاتف ده مسجل بالفعل في التطبيق');
-  const known = Object.prototype.hasOwnProperty.call(SALE_PRICES, num(gigs));
-  if (!known && saleInput === '') return toast(`أدخل سعر البيع اليدوي لباقة ${gigs} جيجا`);
+  if (saleInput === '' || num(saleInput) <= 0) return toast('أدخل سعر بيع الجيجا بشكل صحيح');
   const updatedMember = {
     id: memberId || uid(),
     customerName: document.getElementById('editMemberName').value.trim(),
-    number, gigs, saleOverride: known ? '' : saleInput,
+    number, gigs, salePerGb: saleInput, saleOverride: '',
     discountEnabled, discount: discountEnabled ? (document.getElementById('editMemberDiscount').value || '0') : '0',
     invoicePaid: document.getElementById('editMemberInvoice').value === 'yes',
     cycleDay: document.getElementById('editMemberCycle').value || '1'
@@ -814,25 +816,28 @@ function memberEntryMarkup(index, member={}) {
   const customerName = escapeHtml(member.customerName || '');
   const number = escapeHtml(member.number || '');
   const gigs = escapeHtml(member.gigs || '');
-  const saleOverride = escapeHtml(member.saleOverride || '');
   const discount = escapeHtml(member.discount ?? '0');
   const discountEnabled = Boolean(member.discountEnabled);
   const invoicePaid = Boolean(member.invoicePaid);
   const cycleDay = String(member.cycleDay || '1');
+  const legacySale = salePrice(member);
+  const salePerGb = member.salePerGb != null && member.salePerGb !== ''
+    ? String(member.salePerGb)
+    : (num(member.gigs) > 0 && legacySale != null ? String(legacySale / num(member.gigs)) : '');
   return `<div class="member-entry" data-member-entry data-member-id="${escapeHtml(member.id || '')}">
     <div class="member-entry-head"><strong>رقم العميل ${index + 1}</strong>${index > 0 ? `<button class="remove-member" type="button" onclick="removeMemberRow(this)">حذف الرقم</button>` : ''}</div>
     <div class="member-fields">
       <div class="field"><label>اسم العميل</label><input data-field="customerName" type="text" autocomplete="name" placeholder="اسم العميل" value="${customerName}"></div>
       <div class="field"><label>رقم العميل</label><input data-field="number" type="tel" inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx" value="${number}"></div>
       <div class="field"><label>الجيجات المخصصة (حتى 200)</label><input data-field="gigs" type="number" min="1" max="200" step="1" inputmode="numeric" placeholder="من 1 إلى 200" value="${gigs}" oninput="updateFamilyPreviews()"></div>
+      <div class="field"><label>سعر بيع الجيجا (جنيه)</label><input data-field="salePerGb" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="مثال: 12" value="${escapeHtml(salePerGb)}" oninput="updateFamilyPreviews()"></div>
       <div class="field"><label>هل يوجد خصم؟</label><select data-field="discountEnabled" onchange="toggleDiscountField(this);updateFamilyPreviews()"><option value="no" ${discountEnabled?'':'selected'}>مفيش خصم</option><option value="yes" ${discountEnabled?'selected':''}>فيه خصم</option></select></div>
       <div class="field ${discountEnabled?'':'hidden'}" data-discount-field><label>قيمة الخصم بالجنيه</label><input data-field="discount" type="number" min="0" step="0.01" inputmode="decimal" value="${discount}" oninput="updateFamilyPreviews()"></div>
       <div class="field"><label>حالة الفاتورة</label><select data-field="invoicePaid"><option value="no" ${invoicePaid?'':'selected'}>لسه مدفعتش</option><option value="yes" ${invoicePaid?'selected':''}>مدفوعة</option></select></div>
       <div class="field"><label>دورة الباقة</label><select data-field="cycleDay"><option value="1" ${cycleDay==='1'?'selected':''}>يوم 1</option><option value="16" ${cycleDay==='16'?'selected':''}>يوم 16</option></select></div>
-      <div class="field wide ${Object.prototype.hasOwnProperty.call(SALE_PRICES, num(member.gigs))?'hidden':''}" data-manual-sale-field><label>سعر البيع (للباقات غير الموجودة بالجدول فقط)</label><input data-field="saleOverride" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر البيع" value="${saleOverride}" oninput="updateFamilyPreviews()"></div>
     </div>
-    <div class="price-preview" data-price-preview><div class="price-chip"><span>سعر الجملة</span><strong data-wholesale>—</strong></div><div class="price-chip"><span>سعر البيع</span><strong data-sale>—</strong></div><div class="price-chip profit"><span>المكسب بعد الخصم</span><strong data-profit>—</strong></div></div>
-    <div class="price-warning hidden" data-price-warning>الباقة دي مش موجودة في جدول البيع. أدخل سعر البيع يدويًا علشان يتحسب المكسب.</div>
+    <div class="price-preview" data-price-preview><div class="price-chip"><span>سعر الجملة</span><strong data-wholesale>—</strong></div><div class="price-chip"><span>إجمالي البيع</span><strong data-sale>—</strong></div><div class="price-chip profit"><span>المكسب بعد الخصم</span><strong data-profit>—</strong></div></div>
+    <div class="price-warning hidden" data-price-warning>اكتب سعر بيع الجيجا علشان يتحسب إجمالي البيع والمكسب.</div>
   </div>`;
 }
 function openFamilyWizard(familyId=null) {
@@ -882,17 +887,16 @@ function updateFamilyPreviews() {
     const gigs = num(row.querySelector('[data-field="gigs"]').value);
     const discountEnabled = row.querySelector('[data-field="discountEnabled"]').value === 'yes';
     const discount = discountEnabled ? num(row.querySelector('[data-field="discount"]').value) : 0;
-    const manualInput = row.querySelector('[data-field="saleOverride"]');
-    const isKnown = Object.prototype.hasOwnProperty.call(SALE_PRICES,gigs);
-    const manualField = row.querySelector('[data-manual-sale-field]');
-    manualField.classList.toggle('hidden', !gigs || isKnown);
-    const sale = isKnown ? SALE_PRICES[gigs] : (manualInput.value === '' ? null : num(manualInput.value));
+    const salePerGbInput = row.querySelector('[data-field="salePerGb"]');
+    const saleField = salePerGbInput.closest('.field');
+    saleField.classList.toggle('hidden', !gigs);
+    const sale = !gigs || salePerGbInput.value === '' ? null : gigs * num(salePerGbInput.value);
     const whole = gigs ? wholesale(gigs) : null;
-    const gain = sale == null || !gigs ? null : sale - discount - whole;
+    const gain = sale == null ? null : sale - discount - whole;
     row.querySelector('[data-wholesale]').textContent = whole == null ? '—' : money(whole);
     row.querySelector('[data-sale]').textContent = sale == null ? '—' : money(sale);
     row.querySelector('[data-profit]').textContent = gain == null ? '—' : money(gain);
-    row.querySelector('[data-price-warning]').classList.toggle('hidden', !gigs || isKnown || manualInput.value !== '');
+    row.querySelector('[data-price-warning]').classList.toggle('hidden', !gigs || salePerGbInput.value !== '');
   });
 }
 function saveFamilyWizard(event) {
@@ -913,10 +917,10 @@ function saveFamilyWizard(event) {
     if (!number || !gigs || num(gigs) <= 0) return toast('أكمل رقم العميل وعدد الجيجا لكل رقم');
     if (num(gigs) > MAX_GIGS_PER_MEMBER) return toast(`الحد الأقصى لكل رقم عميل ${MAX_GIGS_PER_MEMBER} جيجا`);
     const discountEnabled = get('discountEnabled') === 'yes';
-    const saleOverride = get('saleOverride').trim();
-    if (!Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) && saleOverride === '') return toast(`أدخل سعر البيع اليدوي لباقة ${gigs} جيجا`);
+    const salePerGb = get('salePerGb').trim();
+    if (salePerGb === '' || num(salePerGb) <= 0) return toast(`أدخل سعر بيع الجيجا للخط ${number}`);
     members.push({
-      id: row.dataset.memberId || uid(), customerName, number, gigs, saleOverride: Object.prototype.hasOwnProperty.call(SALE_PRICES,num(gigs)) ? '' : saleOverride,
+      id: row.dataset.memberId || uid(), customerName, number, gigs, salePerGb, saleOverride: '',
       discountEnabled, discount: discountEnabled ? (get('discount') || '0') : '0',
       invoicePaid: get('invoicePaid') === 'yes', cycleDay: get('cycleDay') || '1'
     });
