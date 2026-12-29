@@ -1625,7 +1625,8 @@ window.setAuthUser = setAuthUser;
 window.navigate = navigate;
 window.markInvoicePaid = markInvoicePaid;
 window.applyFamilySearch = applyFamilySearch;
-window.openFamilyWizard = openFamilyWizard;\nwindow.searchHomeCustomerLine = searchHomeCustomerLine;
+window.openFamilyWizard = openFamilyWizard;
+window.searchHomeCustomerLine = searchHomeCustomerLine;
 window.openSelectedPeriod = openSelectedPeriod;
 window.editFamily = editFamily;
 window.openFamilyDetails = openFamilyDetails;
@@ -1663,7 +1664,7 @@ document.addEventListener('click', event => {
 });
 window.addEventListener('DOMContentLoaded', () => { setFamilyFilters(); setLineFilters(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=37').catch(error => console.warn('Service worker registration failed', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=38').catch(error => console.warn('Service worker registration failed', error)));
 }
 
 window.openStoreOrders = openStoreOrders;
