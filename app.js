@@ -113,23 +113,31 @@ function renderPeriodControls() {
     }
     picker.innerHTML = options.join('');
   }
-  if (picker && data.activePeriod) picker.value = data.activePeriod;
+  if (picker) {
+    if (!picker.dataset.flexDeskChangeBound) {
+      picker.addEventListener('change', () => { window.flexDeskSelectedPeriod = picker.value; });
+      picker.dataset.flexDeskChangeBound = '1';
+    }
+    if (data.activePeriod && !window.flexDeskSelectedPeriod) picker.value = data.activePeriod;
+  }
   if (label) label.textContent = periodLabel(data.activePeriod);
 }
 async function openSelectedPeriod() {
   const picker = document.getElementById('periodPicker');
-  const key = picker?.value || '';
+  const key = window.flexDeskSelectedPeriod || picker?.value || '';
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(key)) return toast('اختار شهر صحيح الأول.');
-  if (key === data.activePeriod) return toast('أنت بالفعل داخل الشهر ده.');
+  if (key === data.activePeriod) { window.flexDeskSelectedPeriod = ''; return toast('أنت بالفعل داخل الشهر ده.'); }
   const isNew = !data.periods?.[key];
   if (isNew && !window.confirm(`شهر ${periodLabel(key)} لسه مش متسجل. هننشئه ببيانات فاضية، والشهور القديمة هتفضل محفوظة. نكمل؟`)) {
     picker.value = data.activePeriod;
+    window.flexDeskSelectedPeriod = '';
     return;
   }
   await save();
   data.periods ||= {};
   if (isNew) data.periods[key] = { families: [] };
   data.activePeriod = key;
+  window.flexDeskSelectedPeriod = '';
   data.families = data.periods[key].families;
   activeFamilyId = null;
   navigate('home');
