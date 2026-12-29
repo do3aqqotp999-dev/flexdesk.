@@ -224,8 +224,8 @@ body{background-color:#09091d}
 .line-record-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid rgba(180,159,255,.1)}.line-sale-note{font-size:8px;color:#a9a3c9;line-height:1.6}.line-record-actions{display:flex;align-items:center;gap:5px;flex:none}.line-record-actions .member-action{width:31px;height:31px;border-radius:9px}.line-record-actions .btn-paid{min-height:31px;padding:6px 9px;font-size:8px;border-radius:9px;background:rgba(30,190,137,.15);border:1px solid rgba(62,224,171,.2);color:#80f0c4}.line-record-actions .btn-paid svg{width:13px;height:13px}
 .lines-empty{display:grid;justify-items:center;gap:10px;padding:30px 18px;text-align:center;border:1px dashed rgba(171,146,255,.28);border-radius:17px;color:#b7aed6;background:rgba(103,71,184,.07)}.lines-empty strong{font-size:10px;line-height:1.8}.lines-empty-icon{width:48px;height:48px;display:grid;place-items:center;background:linear-gradient(145deg,#7141dd,#247cd0);border-radius:15px;color:#fff}.lines-empty-icon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8}
 .field-help{font-size:8px;line-height:1.7;color:#857da6}
-.nav-inner-six{grid-template-columns:repeat(6,minmax(0,1fr))}
-@media(max-width:760px){.nav-inner-six{grid-template-columns:repeat(6,minmax(0,1fr));gap:1px}.nav-inner-six .nav-item{font-size:7px;padding:6px 0;gap:2px}.nav-inner-six .nav-item svg{width:17px;height:17px}}
+.nav-inner-six{grid-template-columns:repeat(6,minmax(0,1fr))}.nav-inner-seven{grid-template-columns:repeat(7,minmax(0,1fr))}
+@media(max-width:760px){.nav-inner-six{grid-template-columns:repeat(6,minmax(0,1fr));gap:1px}.nav-inner-six .nav-item{font-size:7px;padding:6px 0;gap:2px}.nav-inner-six .nav-item svg{width:17px;height:17px}.nav-inner-seven{grid-template-columns:repeat(7,minmax(0,1fr));gap:1px}.nav-inner-seven .nav-item{font-size:7px;padding:6px 0;gap:2px;white-space:nowrap}.nav-inner-seven .nav-item svg{width:17px;height:17px}}
 @media(max-width:520px){.home-quick-actions{gap:7px}.home-quick-actions .add-family-hero,.home-quick-actions .add-line-hero{padding:11px 9px;gap:7px;border-radius:14px}.home-quick-actions strong{font-size:10px}.home-quick-actions small{font-size:8px;line-height:1.5}.home-quick-actions .hero-icon{width:32px;height:32px;border-radius:10px}.home-quick-actions .hero-icon svg{width:17px;height:17px}.recent-line-row{grid-template-columns:minmax(0,1fr) auto auto;gap:7px;padding:9px}.recent-line-row .status{grid-column:2/4;justify-self:end}.recent-line-number strong{font-size:10px}.recent-line-count{font-size:7px}.recent-line-profit{font-size:9px}.lines-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.lines-summary-card{padding:10px}.lines-summary-card span{font-size:8px}.lines-summary-card strong{font-size:17px}.lines-summary-card.lines-profit strong{font-size:15px}.lines-pagebar{align-items:center}.lines-pagebar .btn{padding:9px 10px;font-size:9px}.line-record-card{padding:10px}.line-record-top{gap:7px}.line-network-icon{width:33px;height:33px}.line-record-identity strong{font-size:12px}.line-invoice-pill{font-size:7px;padding:5px 7px}.line-record-meta{gap:6px}.line-record-meta>div{padding:7px}.line-record-meta strong{font-size:9px}.line-sale-note{font-size:7px}.line-record-actions .member-action{width:28px;height:28px}.line-record-actions .btn-paid{font-size:7px;padding:5px 7px}}
 @media(max-width:370px){.nav-inner-six .nav-item{font-size:6.5px}.nav-inner-six .nav-item svg{width:16px;height:16px}.line-record-bottom{align-items:flex-start;flex-direction:column}.line-record-actions{align-self:flex-end}}
 
@@ -323,3 +323,24 @@ body{background-color:#09091d}
 .month-workspace-actions .btn{min-height:40px;padding:8px 14px;font-size:11px}
 .member-cycle-inline{justify-self:start;display:inline-flex;align-items:center;width:max-content;max-width:100%;padding:3px 8px;border-radius:999px;background:rgba(33,196,145,.13);border:1px solid rgba(33,196,145,.22);color:#70e2bd!important;font-size:9px!important;font-weight:900;line-height:1.5}
 @media(max-width:620px){.month-workspace{align-items:stretch;flex-direction:column;gap:12px;padding:13px}.month-workspace-actions{display:grid;grid-template-columns:1fr auto}.month-workspace-actions label{grid-column:1/-1}.month-workspace-actions input[type=month]{width:100%;max-width:none;min-width:0}.month-workspace-actions .btn{white-space:nowrap;padding-inline:11px}}
+
+/* Standalone reminder page */
+.reminders-list{display:grid;gap:11px}
+.reminder-family-card{width:100%;display:flex;align-items:center;gap:11px;padding:14px;border:1px solid var(--line);border-radius:17px;background:#fff;color:var(--ink);text-align:right;box-shadow:0 7px 20px rgba(23,37,67,.045)}
+.reminder-family-card:active{transform:scale(.99)}
+.reminder-family-icon{width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:14px;background:#edf1ff;color:#4d67db}
+.reminder-family-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8}
+.reminder-family-main{display:grid;gap:4px;min-width:0;flex:1}
+.reminder-family-main strong{font-size:14px;font-weight:950;direction:ltr;text-align:right;letter-spacing:.2px}
+.reminder-family-main small{font-size:9px;color:var(--muted)}
+.reminder-family-day{flex:none;padding:7px 9px;border-radius:10px;font-size:9px;font-weight:900;white-space:nowrap}
+.reminder-family-day.day-1{color:#137d5a;background:#e7f8f0}
+.reminder-family-day.day-16{color:#4e56c8;background:#eeefff}
+.reminder-family-day.day-unset{color:#9a6b21;background:#fff4df}
+.reminder-chevron{width:16px;height:16px;flex:none;fill:none;stroke:#99a3b5;stroke-width:2}
+.reminders-empty{display:grid;justify-items:center;gap:9px;padding:35px 18px;border:1px dashed #d9dfeb;border-radius:18px;background:#fff;text-align:center}
+.reminders-empty-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:#edf1ff;color:#4d67db}
+.reminders-empty-icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8}
+.reminders-empty strong{font-size:13px}
+.reminders-empty p{max-width:300px;margin:0;color:var(--muted);font-size:10px;line-height:1.8}
+@media(max-width:390px){.reminder-family-card{gap:7px;padding:11px}.reminder-family-icon{width:36px;height:36px}.reminder-family-day{padding:6px 7px;font-size:8px}.reminder-family-main strong{font-size:12px}.reminder-family-main small{font-size:8px}}
