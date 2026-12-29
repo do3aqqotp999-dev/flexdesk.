@@ -71,7 +71,7 @@ function normalizeData(raw) {
     });
     if (!Object.keys(periods).length) periods[thisMonth] = { families: [] };
     const requested = String(raw.activePeriod || '');
-    const activePeriod = periods[requested] ? requested : Object.keys(periods).sort().at(-1);
+    const activePeriod = periods[requested] ? requested : Object.keys(periods).sort().slice(-1)[0];
     return { periods, activePeriod, families: periods[activePeriod].families };
   }
   let families = [];
